@@ -87,7 +87,6 @@ Login, Register, ProjectOverview, Insights, Settings.
 
 ## Current status (as of end of this session — 2026-08-23)
 
-All work from multiple sessions is in the working tree (not committed).
 Work done across all sessions, in order:
 
 1. **Bruno API test collection** — negative-path tests (Auth, Health, MMM
