@@ -1,0 +1,78 @@
+meta {
+  name: 11 Optimize Run - Maximize KPI
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/runs/{{run_id}}/optimize
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "objective": "maximize_kpi",
+    "n_periods": 12,
+    "total_budget": 5000000,
+    "min_spend": {},
+    "max_spend": {}
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("objective matches", function() {
+    expect(res.getBody().objective).to.equal("maximize_kpi");
+  });
+
+  test("optimizer converged", function() {
+    expect(res.getBody().optimizer_converged).to.equal(true);
+  });
+
+  test("has optimal_allocations array", function() {
+    const allocs = res.getBody().optimal_allocations;
+    expect(allocs).to.be.an("array");
+    expect(allocs.length).to.be.above(0);
+  });
+
+  test("optimal_allocations sum to total_budget (within rounding)", function() {
+    const allocs = res.getBody().optimal_allocations;
+    const sum = allocs.reduce(function(acc, a) { return acc + a.optimal_spend_total; }, 0);
+    expect(sum).to.be.closeTo(5000000, 5000);
+  });
+
+  test("optimal_total_kpi >= current_total_kpi", function() {
+    expect(res.getBody().optimal_total_kpi).to.be.at.least(res.getBody().current_total_kpi);
+  });
+
+  test("has current vs optimized scenario comparison", function() {
+    const scenarios = res.getBody().scenarios;
+    expect(scenarios).to.be.an("array").with.length(2);
+    const names = scenarios.map(function(s) { return s.name; });
+    expect(names).to.include("current");
+    expect(names).to.include("optimized");
+  });
+}
+
+docs {
+  Saturation-aware budget optimisation for a run — maximize KPI for a fixed total budget.
+
+  POST /api/v1/runs/{run_id}/optimize (RunOptimizeRequest body), backed by
+  ScenarioEngine.optimize(): fits a Hill function per channel from the run's
+  stored response curves and runs SLSQP to maximise total KPI subject to
+  sum(spend) = total_budget.
+
+  This is the sole implementation reachable at this path — an older
+  linear-ROI-proxy version used to be registered here too under the
+  mmm_model routes, but since routers are matched in include order it
+  silently shadowed this one for every request. That duplicate route has
+  been removed; this test now covers the real, saturation-aware behavior.
+}

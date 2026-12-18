@@ -1,0 +1,95 @@
+meta {
+  name: 26 Preview Transformation — writes nothing
+  type: http
+  seq: 26
+}
+
+post {
+  url: {{baseUrl}}/datasets/{{dataset_id}}/transform/preview
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "source_channel_id": "{{source_channel_id}}",
+    "transformation": "adstock",
+    "metric_type": "spend",
+    "params": { "alpha": 0.9 }
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("both series come back, aligned to dates", function() {
+    const b = res.getBody();
+    expect(b.dates.length).to.be.above(0);
+    expect(b.source_values.length).to.equal(b.dates.length);
+    expect(b.transformed_values.length).to.equal(b.dates.length);
+  });
+
+  test("adstock preserves the level", function() {
+    // The regression this exists for: the old implementation returned 4.62x
+    // the source at alpha=0.9, so a derived channel claimed several times its
+    // own spend. Carry-over is a *shape* effect, not a level shift.
+    expect(res.getBody().total_ratio).to.be.within(0.95, 1.05);
+  });
+
+  test("the correlation is measured, not assumed", function() {
+    const r = res.getBody().correlation_with_source;
+    expect(r).to.be.a("number");
+    expect(Math.abs(r)).to.be.at.most(1.0);
+  });
+
+  test("adstock is flagged as duplicating the model", function() {
+    const b = res.getBody();
+    expect(b.model_fit).to.equal("duplicates_model");
+    expect(b.model_fit_reason).to.be.a("string").and.not.empty;
+    expect(b.use_instead).to.match(/^channel_priors/);
+  });
+
+  test("nothing was created", function() {
+    // Asserted properly in "27": this only pins that the response carries no
+    // channel id, i.e. the endpoint does not pretend to have made one.
+    expect(res.getBody().id).to.be.undefined;
+  });
+}
+
+docs {
+  Shows what a transformation would do to a channel, without creating anything.
+
+  Run "04 List Channels" first to populate {{source_channel_id}}.
+
+  This is the honest home for the transforms classified `duplicates_model`
+  (adstock, hill, power, neg_exponential, log). Looking at adstock at alpha=0.9
+  against the raw series is genuinely useful; *storing* it as a channel and
+  feeding it back into a model that already fits its own carry-over is not.
+
+  Response:
+    dates[], source_values[], transformed_values[]
+                             — aligned, one entry per period, geos summed
+    source_total, transformed_total, total_ratio
+                             — total_ratio 1.0 means the level is preserved,
+                               so the series is still in spend units
+    correlation_with_source  — Pearson, computed on THIS channel's real data.
+                               The registry states only what is provable from
+                               first principles (an affine map cannot change
+                               correlation, so zscore/normalize are 1.0 as a
+                               theorem); whether a moving average is too close
+                               to its own source depends on the window and the
+                               data, so it is measured here instead of guessed.
+    model_fit, model_fit_reason, use_instead
+                             — the registry's verdict, shown verbatim in the UI
+    notes[]                  — data-dependent warnings, e.g. a correlation above
+                               0.99, or a total that has drifted off spend units
+
+  Try changing "alpha" and watch total_ratio stay ~1.0 while the series shape
+  changes — that is the fix this endpoint makes visible.
+}

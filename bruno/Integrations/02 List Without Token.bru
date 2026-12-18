@@ -1,0 +1,23 @@
+meta {
+  name: 02 List Without Token
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/integrations
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 403 (missing bearer credentials)", function() {
+    expect(res.getStatus()).to.equal(403);
+  });
+}
+
+docs {
+  Same HTTPBearer auto_error=True behavior as every other authenticated
+  route in this app (see Auth/06 Me Without Token.bru) -- no auth header
+  returns 403.
+}

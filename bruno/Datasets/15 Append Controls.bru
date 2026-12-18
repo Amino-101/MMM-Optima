@@ -1,0 +1,55 @@
+meta {
+  name: 15 Append Controls
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/datasets/{{dataset_id}}/controls
+  body: multipart-form
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:multipart-form {
+  file: @file(../samples/controls_long.csv)
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("dataset_id matches", function() {
+    expect(res.getBody().id).to.equal(bru.getEnvVar("dataset_id"));
+  });
+
+  test("updated_at is set after append", function() {
+    expect(res.getBody().updated_at).to.not.be.null;
+  });
+}
+
+docs {
+  Appends or replaces control variables in an existing dataset.
+
+  Required CSV columns: date, name, value
+  Optional columns    : geo (default "national"), category (default "other")
+
+  The sample file at bruno/samples/controls_long.csv contains 3 controls
+  (price_index, holiday, weather_temp_f) for US-East and US-West, 4 weeks.
+
+  Valid category values:
+    price, promo, distribution, weather, holiday, competition, seasonality, other
+
+  Upsert semantics: existing controls for the same (name, geo, date)
+  are replaced; new combinations are inserted.
+
+  After this call, run "12 Validate Dataset" — the controls_present check
+  should change from WARNING to OK.
+
+  NOTE: Use dataset_id from "07 Import CSV Media" which has no controls yet.
+  The dummy dataset already has controls — this test will replace some of them.
+}

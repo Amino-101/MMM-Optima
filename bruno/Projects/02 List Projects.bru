@@ -1,0 +1,44 @@
+meta {
+  name: 02 List Projects
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/projects?skip=0&limit=50
+  body: none
+  auth: bearer
+}
+
+params:query {
+  skip: 0
+  limit: 50
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns an array", function() {
+    expect(res.getBody()).to.be.an("array");
+  });
+
+  test("includes the project we just created", function() {
+    const created = bru.getEnvVar("project_id");
+    if (created) {
+      const ids = res.getBody().map(p => p.id);
+      expect(ids).to.include(created);
+    }
+  });
+}
+
+docs {
+  Lists all projects owned by the current user, newest first.
+  Pagination via `skip` and `limit` query params (defaults 0 / 50).
+}
+​

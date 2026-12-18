@@ -1,0 +1,24 @@
+{
+  "date_col": "date",
+  "kpi_col": "kpi",
+  "media_cols": {
+    "TV": {
+      "spend": "tv_spend"
+    },
+    "Search": {
+      "spend": "search_spend"
+    },
+    "Social": {
+      "spend": "social_spend"
+    },
+    "Display": {
+      "spend": "display_spend"
+    }
+  },
+  "control_cols": {
+    "holiday": {
+      "col": "holiday",
+      "category": "holiday"
+    }
+  }
+}

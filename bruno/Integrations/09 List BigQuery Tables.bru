@@ -1,0 +1,52 @@
+meta {
+  name: 09 List BigQuery Tables
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/integrations/google_bigquery/resources
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200 (connected) or 400 (not connected)", function() {
+    expect([200, 400]).to.include(res.getStatus());
+  });
+
+  test("when connected, returns tables shaped as generic resources", function() {
+    if (res.getStatus() === 200) {
+      const rows = res.getBody();
+      expect(rows).to.be.an("array");
+      if (rows.length > 0) {
+        expect(rows[0]).to.have.property("id");
+        expect(rows[0]).to.have.property("name");
+        expect(rows[0]).to.have.property("kind");
+        // BigQuery groups tables by dataset; the id round-trips to import.
+        expect(rows[0].id).to.include(":");
+        expect(["table", "view"]).to.include(rows[0].kind);
+      }
+    }
+  });
+
+  test("when not connected, explains why", function() {
+    if (res.getStatus() === 400) {
+      expect(res.getBody().detail.toLowerCase()).to.include("connect");
+    }
+  });
+}
+
+docs {
+  Same endpoint that serves Drive -- GET /integrations/{provider}/resources.
+  That's the point: one route, one response shape, any browsable provider.
+
+  Passes whether or not this environment has a live BigQuery connection, for
+  the same reason as "03 Connect Google". Mocked coverage asserting the exact
+  table list, dataset grouping and project-scoping lives in
+  tests/integration/test_provider_browse_api.py.
+}

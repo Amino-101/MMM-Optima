@@ -1,0 +1,52 @@
+meta {
+  name: 04 Update Project
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/projects/{{project_id}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "My First MMM Project (renamed)",
+    "description": "Updated description after first iteration.",
+    "status": "active",
+    "config": {
+      "currency": "EUR",
+      "country": "FR"
+    }
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("name was updated", function() {
+    expect(res.getBody().name).to.equal("My First MMM Project (renamed)");
+  });
+
+  test("status was moved to active", function() {
+    expect(res.getBody().status).to.equal("active");
+  });
+
+  test("updated_at is now populated", function() {
+    expect(res.getBody().updated_at).to.be.a("string");
+  });
+}
+
+docs {
+  Partial update — any field omitted from the body is left untouched.
+  Sending only `{"status": "archived"}` would archive the project
+  without changing its name or config.
+}
+​

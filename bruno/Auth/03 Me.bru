@@ -1,0 +1,41 @@
+meta {
+  name: 03 Me
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/auth/me
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns the logged-in user's email", function() {
+    expect(res.getBody().email).to.equal(bru.getEnvVar("email"));
+  });
+
+  test("user is active", function() {
+    expect(res.getBody().is_active).to.equal(true);
+  });
+
+  test("never leaks password fields", function() {
+    const body = res.getBody();
+    expect(body.password).to.be.undefined;
+    expect(body.hashed_password).to.be.undefined;
+  });
+}
+
+docs {
+  Requires a valid token in the `token` env var, which is set
+  automatically by the "02 Login" request.
+}
+​

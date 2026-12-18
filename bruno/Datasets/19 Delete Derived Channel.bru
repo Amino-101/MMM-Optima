@@ -1,0 +1,36 @@
+meta {
+  name: 19 Delete Derived Channel
+  type: http
+  seq: 19
+}
+
+delete {
+  url: {{baseUrl}}/channels/{{derived_channel_id}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 204", function() {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  Deletes a single derived channel and all its data points.
+
+  Only derived channels (is_derived=true) can be deleted this way.
+  Attempting to delete a source channel returns 400.
+
+  To get a {{derived_channel_id}}:
+    1. Run "11 Enrich Dataset" to create an adstock/log/lag/normalize channel.
+    2. Run "04 List Channels" — the test script saves the first derived
+       channel ID to {{derived_channel_id}} automatically.
+
+  After deletion, the dataset's n_channels and n_data_points counters
+  are refreshed automatically. Confirm with "02 Get Dataset".
+}

@@ -1,0 +1,55 @@
+meta {
+  name: 16 Export Dataset — CSV
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/datasets/{{dataset_id}}/export?fmt=csv
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("content-type is text/csv", function() {
+    expect(res.getHeader("content-type")).to.include("text/csv");
+  });
+
+  test("content-disposition sets filename", function() {
+    expect(res.getHeader("content-disposition")).to.include("attachment");
+    expect(res.getHeader("content-disposition")).to.include(".csv");
+  });
+
+  test("response body is non-empty", function() {
+    expect(res.getBody().length).to.be.above(0);
+  });
+}
+
+docs {
+  Exports the dataset as a Meridian-ready wide-format CSV.
+
+  One row per (date × geo). Column order:
+    date, geo, {channel}_{metric_type}..., kpi, {control_name}...
+
+  Example header:
+    date, geo, Google_Search_spend, Meta_Awareness_spend, TV_Brand_spend,
+    TV_Brand_impressions, ..., kpi, holiday, price_index, weather_temp_f
+
+  Optional query parameters:
+    fmt=csv (default) or fmt=json
+    geo=US-East           — filter to a single geo
+    start_date=2024-01-01 — ISO date filter
+    end_date=2024-12-31   — ISO date filter
+
+  This is the format you would open in Excel / pandas / R before running
+  the model, and the format Meridian's InputData expects.
+
+  Uses dataset_id saved by "01 Generate Dummy Dataset".
+}

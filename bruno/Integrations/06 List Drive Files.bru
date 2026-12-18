@@ -1,0 +1,50 @@
+meta {
+  name: 06 List Drive Files
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/integrations/google_drive/files
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200 (connected) or 400 (not connected)", function() {
+    expect([200, 400]).to.include(res.getStatus());
+  });
+
+  test("when connected, returns an array of Drive files", function() {
+    if (res.getStatus() === 200) {
+      const files = res.getBody();
+      expect(files).to.be.an("array");
+      if (files.length > 0) {
+        expect(files[0]).to.have.property("id");
+        expect(files[0]).to.have.property("name");
+        expect(files[0]).to.have.property("mimeType");
+      }
+    }
+  });
+
+  test("when not connected, explains why", function() {
+    if (res.getStatus() === 400) {
+      expect(res.getBody().detail.toLowerCase()).to.include("connect");
+    }
+  });
+}
+
+docs {
+  Passes either way depending on whether this environment's user has gone
+  through the live Google consent flow -- same reasoning as
+  "03 Connect Google": whether a real Drive account is linked is an
+  environment fact, not part of the API contract this test should enforce.
+
+  Full mocked coverage (a fake connected account, a monkeypatched Drive
+  response, asserting the exact file list comes back) lives in
+  tests/integration/test_integrations_api.py::TestListDriveFiles.
+}

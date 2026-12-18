@@ -1,0 +1,53 @@
+meta {
+  name: 08 Register Missing Fields
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/auth/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "full_name": "No Email Or Password"
+  }
+}
+
+tests {
+  test("status is 422 Unprocessable Entity", function() {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("detail array has multiple field errors", function() {
+    const detail = res.getBody().detail;
+    expect(detail).to.be.an("array");
+    expect(detail.length).to.be.above(1);
+  });
+
+  test("email is flagged as missing", function() {
+    const detail = res.getBody().detail;
+    const emailError = detail.find(function(e) {
+      return JSON.stringify(e.loc).includes("email");
+    });
+    expect(emailError).to.not.be.undefined;
+  });
+
+  test("password is flagged as missing", function() {
+    const detail = res.getBody().detail;
+    const passError = detail.find(function(e) {
+      return JSON.stringify(e.loc).includes("password");
+    });
+    expect(passError).to.not.be.undefined;
+  });
+}
+
+docs {
+  Negative test — required fields omitted from registration body.
+
+  UserCreate requires: email, username, password.
+  Sending only full_name (optional) should return 422 listing
+  every missing required field in the detail array.
+}

@@ -1,0 +1,99 @@
+meta {
+  name: Export Scenario
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/scenarios/{{scenario_id}}/export
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("content-type is text/csv", function() {
+    expect(res.getHeader("content-type")).to.include("text/csv");
+  });
+
+  test("content-disposition is attachment with .csv filename", function() {
+    const cd = res.getHeader("content-disposition") || "";
+    expect(cd).to.include("attachment");
+    expect(cd).to.include(".csv");
+  });
+
+  test("body has CSV header row with week column", function() {
+    expect(res.getBody()).to.include("week");
+  });
+
+  test("body has date column (derived from model decomposition)", function() {
+    expect(res.getBody()).to.include("date");
+  });
+
+  test("body has spend columns", function() {
+    expect(res.getBody()).to.include("spend");
+  });
+
+  test("body has contribution columns", function() {
+    expect(res.getBody()).to.include("contrib");
+  });
+
+  test("body has KPI column", function() {
+    expect(res.getBody()).to.include("total_");
+  });
+
+  test("body has prediction interval columns", function() {
+    expect(res.getBody()).to.include("ci_");
+  });
+
+  test("body has at least one data row beyond the header", function() {
+    const lines = res.getBody().split("\n").filter(function(l) { return l.trim().length > 0; });
+    expect(lines.length).to.be.above(1);
+  });
+
+  test("week 1 appears as the first data row", function() {
+    const lines = res.getBody().split("\n").filter(function(l) { return l.trim().length > 0; });
+    // lines[0] = header, lines[1] = first data row — week 1
+    expect(lines[1]).to.match(/^(﻿)?1,/);
+  });
+
+  test("row count matches scenario n_periods", function() {
+    // Data rows = total lines - 1 header. Bruno exposes scenario n_periods
+    // via the env but we validate it's at least 1 and consistent internally.
+    const lines = res.getBody().split("\n").filter(function(l) { return l.trim().length > 0; });
+    const dataRows = lines.length - 1;
+    expect(dataRows).to.be.above(0);
+    // Each data row must start with an integer week number
+    lines.slice(1).forEach(function(row, idx) {
+      const weekNum = parseInt(row.split(",")[0].replace(/^﻿/, ""), 10);
+      expect(weekNum).to.equal(idx + 1);
+    });
+  });
+}
+
+docs {
+  Export a full scenario simulation as a downloadable CSV.
+
+  Returns one row per simulated period. Columns:
+    week              Integer period index (1-based)
+    date              ISO date derived from the model's last historical entry + frequency
+    {Ch} spend        Per-channel spend (flat unless the scenario used spend_schedule)
+    total_spend       Sum of all channel spend
+    baseline          Non-media baseline contribution for this period
+    {Ch} contrib      Per-channel KPI contribution for this period
+    media_total       Sum of channel contributions
+    total_{kpi_name}  Total predicted KPI (baseline + media_total)
+    ci_{level}_lower/upper  Bayesian credible interval bounds (80%, 95%)
+
+  Channels are sorted by total_contribution descending — biggest drivers first.
+
+  Prerequisites:
+  - "04 Create Scenario - Conservative" must have run to set scenario_id
+}

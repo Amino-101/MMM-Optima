@@ -1,0 +1,97 @@
+meta {
+  name: 11 Enrich Dataset — add derived channels
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/datasets/{{dataset_id}}/enrich
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "enrichments": [
+      {
+        "source_channel_id": "{{source_channel_id}}",
+        "derived_name": "Search_lagged",
+        "transformation": "lag",
+        "metric_type": "spend",
+        "params": { "periods": 2 }
+      },
+      {
+        "source_channel_id": "{{source_channel_id}}",
+        "derived_name": "Search_ma4",
+        "transformation": "moving_avg",
+        "metric_type": "spend",
+        "params": { "window": 4 }
+      }
+    ]
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("derived channels are counted separately from n_channels", function() {
+    // The behaviour that changed. A derived channel is an analytical artefact,
+    // not another media channel, so folding it into n_channels made an enriched
+    // dataset report more channels than it has. It is counted separately.
+    expect(res.getBody().n_derived_channels).to.be.at.least(2);
+  });
+
+  test("updated_at is set", function() {
+    expect(res.getBody().updated_at).to.not.be.null;
+  });
+}
+
+docs {
+  Adds derived channels to the dataset. Run "04 List Channels" first to
+  populate {{source_channel_id}}.
+
+  Four properties worth knowing, each of which was once false:
+
+  1. A derived channel is created INACTIVE (`is_active: false`). It is opted
+     into rather than silently joining every model run and every total.
+
+  2. It does not change the dataset's `n_channels`, `total_spend`, stats or
+     correlation matrix. It is a transformed copy of money already counted.
+     `n_derived_channels` tracks it separately.
+
+  3. The whole batch is validated before any of it is written. A failure on the
+     third of five used to leave the first two committed while the request
+     returned an error, so the caller could not tell what had happened without
+     re-reading the dataset.
+
+  4. You cannot derive from a derived channel (422). Adstock of adstock is not
+     adstock at any alpha, and the lineage stops being interpretable.
+
+  Lineage is recorded on the channel as
+  `transformations: [{ type, params, version }]`. The **version** matters: the
+  adstock maths changed (it is now normalised by the sum of its own weights and
+  truncated at max_lag), so values stored under an earlier version are not
+  comparable with ones created today.
+
+  See "25 Transformation Catalog" for every available transform and its bounds,
+  and "26 Preview Transformation" to see the effect before committing to it.
+
+  Note on which transforms belong here: adstock, hill, power, neg_exponential
+  and log are classified `duplicates_model` — both runners already fit their own
+  carry-over and saturation curves, so these belong in `channel_priors[].adstock`
+  / `.saturation` on the model run, not as stored channels. They stay previewable
+  because looking at them is useful. The examples above use `lag` and
+  `moving_avg`, which are `control_ready`.
+
+  A derived channel enters a model run as a CONTROL regressor, never as media,
+  and only with an explicit `channel_priors[<id>].include = true`. Media needs
+  dollars actually spent — `lag` alone drops ~17% of the total — and a
+  transformed series in the media slot would have the budget optimiser
+  allocating real money against adstocked units.
+}

@@ -1,0 +1,28 @@
+meta {
+  name: 07 Get Project Bad Id
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/projects/not-an-object-id
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 404 (malformed id treated as missing)", function() {
+    expect(res.getStatus()).to.equal(404);
+  });
+}
+
+docs {
+  We respond with 404 (not 400) on malformed ObjectIds so we don't
+  leak the difference between "you sent garbage" and "this id doesn't
+  belong to you" — same response in both cases.
+}
+​

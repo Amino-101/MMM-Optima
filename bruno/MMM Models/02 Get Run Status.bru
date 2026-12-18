@@ -1,0 +1,75 @@
+meta {
+  name: 02 Get Run Status
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/runs/{{run_id}}
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("run id matches", function() {
+    expect(res.getBody().id).to.equal(bru.getEnvVar("run_id"));
+  });
+
+  test("has a valid status field", function() {
+    const valid = ["pending", "training", "trained", "failed", "archived"];
+    expect(valid).to.include(res.getBody().status);
+  });
+
+  test("has project_id", function() {
+    expect(res.getBody().project_id).to.be.a("string");
+  });
+
+  test("has dataset_id", function() {
+    expect(res.getBody().dataset_id).to.be.a("string");
+  });
+
+  test("has created_at", function() {
+    expect(res.getBody().created_at).to.be.a("string");
+  });
+
+  test("has profile field", function() {
+    const valid = ["quick", "default", "big_company", "expert"];
+    const p = res.getBody().profile;
+    if (p !== null && p !== undefined) {
+      expect(valid).to.include(p);
+    }
+  });
+
+  test("r_squared is in [0,1] when trained", function() {
+    const body = res.getBody();
+    if (body.status === "trained" && body.r_squared !== null && body.r_squared !== undefined) {
+      expect(body.r_squared).to.be.at.least(0);
+      expect(body.r_squared).to.be.at.most(1);
+    }
+  });
+
+  test("n_channels is a positive integer when trained", function() {
+    const body = res.getBody();
+    if (body.status === "trained" && body.n_channels !== null && body.n_channels !== undefined) {
+      expect(body.n_channels).to.be.a("number");
+      expect(body.n_channels).to.be.above(0);
+    }
+  });
+}
+
+docs {
+  Poll this endpoint to check whether the background fitting job has completed.
+  Status transitions: pending → training → trained (or failed).
+
+  When status == "trained", all analytics endpoints (results, diagnostics,
+  contributions, response-curves, predict, optimize) become available.
+
+  When status == "failed", error_message contains the failure reason.
+}

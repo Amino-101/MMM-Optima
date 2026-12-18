@@ -1,0 +1,41 @@
+meta {
+  name: 10 Visualize Dataset — channel totals
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/datasets/{{dataset_id}}/visualize?axes=channel&metric_type=spend
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("axes contains channel", function() {
+    expect(res.getBody().axes).to.include("channel");
+  });
+
+  test("series.media is object with channel keys", function() {
+    const media = res.getBody().series.media;
+    expect(media).to.be.an("object");
+    expect(Object.keys(media).length).to.be.above(0);
+  });
+
+  test("summary.total_spend is a positive number", function() {
+    expect(res.getBody().summary.total_spend).to.be.above(0);
+  });
+}
+
+docs {
+  Returns total spend per channel — suitable for a bar / pie chart.
+  The metric_type=spend filter limits to spend values only.
+  Uses dataset_id saved by "01 Generate Dummy Dataset".
+}
+​

@@ -1,0 +1,42 @@
+meta {
+  name: 10 Register Short Username
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/auth/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "shortuser@example.com",
+    "username": "ab",
+    "password": "StrongPass123!"
+  }
+}
+
+tests {
+  test("status is 422 Unprocessable Entity", function() {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("error references the username field", function() {
+    const detail = res.getBody().detail;
+    expect(detail).to.be.an("array");
+    const userError = detail.find(function(e) {
+      return JSON.stringify(e.loc).includes("username");
+    });
+    expect(userError).to.not.be.undefined;
+  });
+}
+
+docs {
+  Negative test — username too short.
+
+  UserCreate enforces: username = Field(min_length=3, max_length=64).
+  Sending a 2-character username should return 422 with the
+  validation error pointing to the "username" field.
+}

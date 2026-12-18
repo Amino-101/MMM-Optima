@@ -1,0 +1,96 @@
+meta {
+  name: 13 Dataset Stats
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/datasets/{{dataset_id}}/stats
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("dataset_id matches", function() {
+    expect(res.getBody().dataset_id).to.equal(bru.getEnvVar("dataset_id"));
+  });
+
+  test("n_periods > 0", function() {
+    expect(res.getBody().n_periods).to.be.above(0);
+  });
+
+  test("n_channels > 0", function() {
+    expect(res.getBody().n_channels).to.be.above(0);
+  });
+
+  test("channels array is populated", function() {
+    expect(res.getBody().channels).to.be.an("array");
+    expect(res.getBody().channels.length).to.be.above(0);
+  });
+
+  test("each channel stat has descriptive fields", function() {
+    const ch = res.getBody().channels[0];
+    expect(ch.mean).to.be.a("number");
+    expect(ch.std).to.be.a("number");
+    expect(ch.cv).to.be.a("number");
+    expect(ch.p25).to.be.a("number");
+    expect(ch.p75).to.be.a("number");
+    expect(ch.total).to.be.a("number");
+    expect(ch.zero_pct).to.be.a("number");
+  });
+
+  test("kpi stats present (dummy dataset has KPI)", function() {
+    expect(res.getBody().kpi).to.not.be.null;
+    expect(res.getBody().kpi.mean).to.be.above(0);
+    expect(res.getBody().kpi.trend_pct).to.be.a("number");
+  });
+
+  test("spend_correlation matrix present", function() {
+    const corr = res.getBody().spend_correlation;
+    expect(corr).to.be.an("object");
+    expect(Object.keys(corr).length).to.be.above(0);
+  });
+
+  test("diagonal of correlation matrix is 1.0", function() {
+    const corr = res.getBody().spend_correlation;
+    for (const [chName, row] of Object.entries(corr)) {
+      expect(row[chName]).to.be.closeTo(1.0, 0.01);
+    }
+  });
+
+  test("computed_at is present", function() {
+    expect(res.getBody().computed_at).to.be.a("string");
+  });
+}
+
+docs {
+  Returns comprehensive pre-modelling summary statistics for a dataset.
+
+  Response shape:
+    n_periods        — number of unique time periods
+    n_geos           — number of distinct geos
+    n_channels       — total channels (raw + derived)
+    date_start/end   — actual data range
+
+    channels[]       — per channel × metric_type:
+      mean, std, cv  — central tendency and spread
+      min/p25/p75/max — distribution shape
+      total          — aggregate value over all periods/geos
+      zero_pct       — % of observations that are zero (campaign pauses)
+      n_zeros        — absolute count of zero observations
+
+    kpi              — KPI stats including trend_pct (% change first→last fitted)
+    controls[]       — mean/std/min/max per control variable
+
+    spend_correlation — Pearson correlation matrix {channel: {channel: float}}
+                        Values near ±1 indicate potential multicollinearity.
+
+  Uses dataset_id saved by "01 Generate Dummy Dataset".
+}

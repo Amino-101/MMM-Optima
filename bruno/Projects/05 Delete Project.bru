@@ -1,0 +1,26 @@
+meta {
+  name: 05 Delete Project
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/projects/{{project_id}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 204 No Content", function() {
+    expect(res.getStatus()).to.equal(204);
+  });
+
+  test("body is empty", function() {
+    const body = res.getBody();
+    expect(body === null || body === "" || Object.keys(body || {}).length === 0).to.be.true;
+  });
+}

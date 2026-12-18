@@ -1,0 +1,41 @@
+meta {
+  name: 21 Reactivate Channel
+  type: http
+  seq: 21
+}
+
+patch {
+  url: {{baseUrl}}/channels/{{channel_id}}/active
+  body: none
+  auth: bearer
+}
+
+params:query {
+  is_active: true
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("is_active is true", function() {
+    expect(res.getBody().is_active).to.equal(true);
+  });
+}
+
+docs {
+  Re-includes a previously excluded channel in modelling.
+  Pair with "20 Deactivate Channel" to toggle back and forth.
+
+  Query param: is_active=true
+  Body: none.
+
+  Use this to undo an exclusion — e.g. after removing the
+  correlated channel that was causing multicollinearity,
+  you may want to re-activate the one you had temporarily excluded.
+}

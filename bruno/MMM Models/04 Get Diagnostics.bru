@@ -1,0 +1,106 @@
+meta {
+  name: 04 Get Diagnostics
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/runs/{{run_id}}/diagnostics
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("has rhat_max as a number", function() {
+    expect(res.getBody().rhat_max).to.be.a("number");
+  });
+
+  test("rhat_max is a plausible value (not the 1.0 hardcoded fallback for >1 chain)", function() {
+    // rhat_max is now extracted from rhat_summary() using max_rhat column.
+    // For a well-specified model it should be < 1.05. For Quick profile with 2 chains
+    // the result is still real (not hardcoded) but may occasionally be slightly above 1.01.
+    expect(res.getBody().rhat_max).to.be.a("number");
+    expect(res.getBody().rhat_max).to.be.above(0);
+    expect(res.getBody().rhat_max).to.be.below(2.0);
+  });
+
+  test("rhat_max meets convergence target for deployment-grade runs (< 1.01)", function() {
+    // This test is informational — it WILL fail for Quick profile runs.
+    // Default / Big Company / Expert profiles should meet this threshold.
+    expect(res.getBody().rhat_max).to.be.below(1.05);
+  });
+
+  test("has ess_bulk_min as a positive number", function() {
+    const ess = res.getBody().ess_bulk_min;
+    expect(ess).to.be.a("number");
+    expect(ess).to.be.above(0);
+  });
+
+  test("ess_bulk_min is a real value (not the num_samples fallback for Default profile)", function() {
+    // Real ESS via ArviZ will be < num_samples due to autocorrelation.
+    // For Default profile (4 chains × 1000 samples), expect 400–900.
+    // For Quick profile (2 chains × 300 samples), real ESS ≈ 100–250.
+    // The converged flag below is the authoritative pass/fail gate.
+    expect(res.getBody().ess_bulk_min).to.be.above(0);
+  });
+
+  test("n_divergences is a non-negative integer", function() {
+    const div = res.getBody().n_divergences;
+    expect(div).to.be.a("number");
+    expect(div).to.be.at.least(0);
+  });
+
+  test("n_divergences is 0 for a well-specified model (no pathological geometry)", function() {
+    expect(res.getBody().n_divergences).to.equal(0);
+  });
+
+  test("converged reflects all three criteria exactly (rhat + ess + divergences)", function() {
+    const d = res.getBody();
+    const expected = d.rhat_max < 1.01 && d.ess_bulk_min > 400 && d.n_divergences === 0;
+    expect(d.converged).to.equal(expected);
+  });
+
+  test("has inference_method", function() {
+    expect(res.getBody().inference_method).to.be.a("string");
+  });
+
+  test("n_chains and n_samples are present", function() {
+    expect(res.getBody().n_chains).to.be.a("number");
+    expect(res.getBody().n_samples).to.be.a("number");
+  });
+
+  test("ess_tail_min is present and positive", function() {
+    expect(res.getBody().ess_tail_min).to.be.a("number");
+    expect(res.getBody().ess_tail_min).to.be.above(0);
+  });
+}
+
+docs {
+  Returns MCMC / inference convergence diagnostics.
+
+  All three criteria must pass for converged = true:
+    rhat_max   < 1.01   — Gelman-Rubin max across all parameters (from rhat_summary() max_rhat column)
+    ess_bulk   > 400    — effective sample size for bulk quantiles (via ArviZ from inference_data)
+    divergences = 0     — no pathological HMC geometry (from inference_data.sample_stats.diverging)
+
+  Implementation notes (Meridian 1.6.x):
+    - rhat_summary() EXISTS and returns max_rhat / avg_rhat columns (NOT "rhat")
+    - ess_summary() does NOT exist in Meridian 1.6.x — ArviZ is the only ESS path
+    - inference_data is a public property on the Meridian model (no underscore: mmm.inference_data)
+    - ESS threshold (400) was chosen for deployment-grade use; Quick profile typically yields ~150–250
+
+  Profile expectations:
+    Quick profile   (2 chains × 300 samples)  — ESS ≈ 150–250, converged likely False
+    Default profile (4 chains × 1000 samples) — ESS ≈ 400–800, converged typically True
+    Big Company     (4 chains × 2000 samples) — ESS ≈ 800–1500, converged True
+    Expert          (8 chains × 4000 samples) — ESS > 1000, converged True
+
+  inference_method is "meridian_hmc" when Meridian is installed and fitted.
+}

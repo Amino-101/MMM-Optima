@@ -1,0 +1,32 @@
+meta {
+  name: 03 List Datasets in Project
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/projects/{{project_id}}/datasets
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns an array", function() {
+    expect(res.getBody()).to.be.an("array");
+  });
+
+  test("includes the dataset we just created", function() {
+    const expected = bru.getEnvVar("dataset_id");
+    const ids = res.getBody().map(d => d.id);
+    expect(ids).to.include(expected);
+  });
+}
+​

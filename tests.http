@@ -1,0 +1,80 @@
+### -----------------------------------------------------------------------
+### MMM-Optima — HTTP requests for manual / dev testing
+###
+### Requirements:
+###   - VS Code extension: "REST Client" (humao.rest-client)
+###     (Or use JetBrains' built-in HTTP client — same syntax.)
+###   - Run the API:  uvicorn app.main:app --reload
+###
+### Usage:
+###   - Click "Send Request" above each ### block.
+###   - After running "Login", subsequent requests pick up the token
+###     automatically via the {{login.response.body.access_token}} ref.
+### -----------------------------------------------------------------------
+
+@host = http://localhost:8000
+@apiV1 = {{host}}/api/v1
+
+### Health check
+GET {{host}}/
+
+
+### Register a new user
+POST {{apiV1}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "demo@example.com",
+  "username": "demo",
+  "password": "StrongPass123!",
+  "full_name": "Demo User"
+}
+
+
+### Login (this response is referenced below as `login`)
+# @name login
+POST {{apiV1}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "demo@example.com",
+  "password": "StrongPass123!"
+}
+
+
+### Token auto-extracted from the login response above
+@token = {{login.response.body.access_token}}
+
+
+### Who am I?
+GET {{apiV1}}/auth/me
+Authorization: Bearer {{token}}
+
+
+### -----------------------------------------------------------------------
+### Negative tests (should fail in a predictable way)
+### -----------------------------------------------------------------------
+
+### Duplicate registration -> 409 Conflict
+POST {{apiV1}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "demo@example.com",
+  "username": "demo",
+  "password": "StrongPass123!"
+}
+
+
+### Wrong password -> 401
+POST {{apiV1}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "demo@example.com",
+  "password": "wrong-password"
+}
+
+
+### Missing token -> 403/401 from HTTPBearer
+GET {{apiV1}}/auth/me

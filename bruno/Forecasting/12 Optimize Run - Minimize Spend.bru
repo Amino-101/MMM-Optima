@@ -1,0 +1,63 @@
+meta {
+  name: 12 Optimize Run - Minimize Spend
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/runs/{{run_id}}/optimize
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "objective": "minimize_spend",
+    "n_periods": 12,
+    "target_kpi": 15000000,
+    "min_spend": {},
+    "max_spend": {}
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("objective matches", function() {
+    expect(res.getBody().objective).to.equal("minimize_spend");
+  });
+
+  test("optimizer converged", function() {
+    expect(res.getBody().optimizer_converged).to.equal(true);
+  });
+
+  test("optimal_total_kpi meets target_kpi (within tolerance)", function() {
+    expect(res.getBody().optimal_total_kpi).to.be.at.least(15000000 * 0.98);
+  });
+
+  test("has optimal_allocations array", function() {
+    const allocs = res.getBody().optimal_allocations;
+    expect(allocs).to.be.an("array");
+    expect(allocs.length).to.be.above(0);
+  });
+
+  test("has current vs optimized scenario comparison", function() {
+    expect(res.getBody().scenarios).to.be.an("array").with.length(2);
+  });
+}
+
+docs {
+  Saturation-aware budget optimisation for a run — minimize total spend to
+  hit a KPI target.
+
+  POST /api/v1/runs/{run_id}/optimize (RunOptimizeRequest body) with
+  objective="minimize_spend" and target_kpi set. Backed by the same
+  ScenarioEngine.optimize() as "11 Optimize Run - Maximize KPI" — finds the
+  cheapest channel mix that reaches at least target_kpi over n_periods.
+}

@@ -1,0 +1,115 @@
+meta {
+  name: Download Model
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/runs/{{run_id}}/download
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200 (or 404 when no file was saved)", function() {
+    expect([200, 404]).to.include(res.getStatus());
+  });
+
+  test("if 200 - content-type is application/octet-stream", function() {
+    if (res.getStatus() === 200) {
+      expect(res.getHeader("content-type")).to.include("application/octet-stream");
+    }
+  });
+
+  test("if 200 - filename carries one of the three real extensions", function() {
+    // `.pkl` is not optional here. Meridian's `.binpb` writer lives behind its
+    // `[schema]` extra; without it every Meridian save raised ImportError, was
+    // swallowed by a broad except, and left the run with no file at all. The
+    // fallback writer produces `.pkl`, which is what a normal install returns.
+    if (res.getStatus() === 200) {
+      const cd = res.getHeader("content-disposition") || "";
+      expect(cd).to.include("attachment");
+      const known = [".binpb", ".pkl", ".joblib"].some(ext => cd.includes(ext));
+      expect(known, `unexpected filename in ${cd}`).to.equal(true);
+    }
+  });
+
+  test("if 200 - filename contains run_id", function() {
+    if (res.getStatus() === 200) {
+      const cd = res.getHeader("content-disposition") || "";
+      expect(cd).to.include(bru.getEnvVar("run_id"));
+    }
+  });
+
+  test("if 200 - response body is non-empty", function() {
+    if (res.getStatus() === 200) {
+      expect(res.getBody()).to.not.equal("");
+    }
+  });
+
+  test("if 404 - the detail explains itself", function() {
+    if (res.getStatus() === 404) {
+      const detail = (res.getBody().detail || "").toLowerCase();
+      const explains =
+        detail.includes("model file") ||     // no file for this run
+        detail.includes("saving its model") || // save failed, reason included
+        detail.includes("removed from disk");  // path stored, file gone
+      expect(explains, `unhelpful 404: ${detail}`).to.equal(true);
+    }
+  });
+
+  test("if 404 - it does not advise a retrain that cannot work", function() {
+    // When the save failed for a known reason, retraining hits the same error.
+    // The endpoint must say that rather than sending the user round a loop.
+    if (res.getStatus() === 404) {
+      const detail = (res.getBody().detail || "").toLowerCase();
+      if (detail.includes("saving its model file failed")) {
+        expect(detail).to.include("same error");
+      }
+    }
+  });
+}
+
+docs {
+  Download the trained model file for a completed run.
+
+  Format depends on the backend used during training, and — for Meridian — on
+  which meridian extras are installed:
+
+    Meridian + `google-meridian[schema]`  → `.binpb` binary protobuf
+                    from meridian.schema.serde.meridian_serde import load_meridian
+                    mmm = load_meridian("path/to/file.binpb")
+
+    Meridian, base install (the common case) → `.pkl`
+                    from meridian.model.model import load_mmm
+                    mmm = load_mmm("path/to/file.pkl")
+
+    BayesianMMM fallback                  → `.joblib`
+                    import joblib
+                    runner = joblib.load("path/to/file.joblib")
+
+  **Why `.pkl` exists.** `save_meridian` is imported *inside* the save function
+  and raises ImportError at call time when the `[schema]` extra is missing.
+  Saving is deliberately non-fatal — a run that trained is a run that trained —
+  so the caller caught it, logged a warning, and left the run TRAINED with
+  `model_file_path = None`. Every Meridian run was in that state, and the only
+  symptom a user saw was a Download button that spun and did nothing.
+  `MeridianRunner.preferred_extension()` now probes for the extra rather than
+  assuming, and the failure reason is stored on the run.
+
+  HTTP 200  — file streamed as application/octet-stream
+  HTTP 404  — one of three, and the detail says which:
+              · no file for this run (predates the export feature) → retrain
+              · the save failed, with the reason → retraining hits the same error
+              · a path is stored but the file is gone from disk → retrain
+
+  The file is written to `model_store/{run_id}.{ext}` during training. Only the
+  run's owner can download it.
+
+  Prerequisites:
+  - "01 Create Run" and a successful training cycle (status = trained)
+}

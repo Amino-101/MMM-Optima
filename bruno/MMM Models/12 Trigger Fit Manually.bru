@@ -1,0 +1,35 @@
+meta {
+  name: 12 Trigger Fit Manually
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/runs/{{run_id}}/fit
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 202 Accepted", function() {
+    expect(res.getStatus()).to.equal(202);
+  });
+
+  test("run id matches", function() {
+    expect(res.getBody().id).to.equal(bru.getEnvVar("run_id"));
+  });
+}
+
+docs {
+  Manually triggers fitting for an existing run.
+
+  Useful when:
+  - The run was created with auto_fit: false
+  - The run failed and you want to retry
+  - You want to re-fit after manually updating config in the database
+
+  Returns 409 if the run is already in TRAINING state.
+}

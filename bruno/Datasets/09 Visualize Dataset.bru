@@ -1,0 +1,71 @@
+meta {
+  name: 09 Visualize Dataset — time series
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/datasets/{{dataset_id}}/visualize?axes=time
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("dataset_id matches", function() {
+    expect(res.getBody().dataset_id).to.equal(bru.getEnvVar("dataset_id"));
+  });
+
+  test("axes contains time", function() {
+    expect(res.getBody().axes).to.include("time");
+  });
+
+  test("series.media is present", function() {
+    expect(res.getBody().series.media).to.be.an("object");
+  });
+
+  test("series.kpi is present", function() {
+    expect(res.getBody().series.kpi).to.be.an("array");
+    expect(res.getBody().series.kpi.length).to.be.above(0);
+  });
+
+  test("series.controls is present", function() {
+    expect(res.getBody().series.controls).to.be.an("object");
+  });
+
+  test("summary has total_spend", function() {
+    expect(res.getBody().summary.total_spend).to.be.a("number");
+  });
+}
+
+docs {
+  Returns a chart-ready time-series payload for the dataset.
+
+  Available axes query parameters (can combine with &):
+    axes=time        — time series per channel × metric (line chart)
+    axes=channel     — totals per channel (bar chart)
+    axes=geo         — breakdown per region
+    axes=time&axes=geo — time series split by geo
+
+  Additional filters:
+    channel_id=<id>    — single channel only
+    group_id=<id>      — channels in a saved group
+    geo=US-East        — single geo only
+    metric_type=spend  — single metric only
+    start_date=2024-01-01
+    end_date=2024-03-31
+
+  Uses dataset_id saved by "01 Generate Dummy Dataset".
+  Response shape for axes=["time"]:
+    series.media.{channel}.{metric_type} = [{date, value}, ...]
+    series.kpi                           = [{date, value}, ...]
+    series.controls.{name}               = [{date, value}, ...]
+    summary.total_spend                  = float
+}
+​

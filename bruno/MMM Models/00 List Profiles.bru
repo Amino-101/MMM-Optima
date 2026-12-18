@@ -1,0 +1,48 @@
+meta {
+  name: 00 List Profiles
+  type: http
+  seq: 0
+}
+
+get {
+  url: {{baseUrl}}/mmm/profiles
+  auth: none
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("contains quick profile", function() {
+    expect(res.getBody()).to.have.property("quick");
+  });
+
+  test("contains default profile", function() {
+    expect(res.getBody()).to.have.property("default");
+  });
+
+  test("contains big_company profile", function() {
+    expect(res.getBody()).to.have.property("big_company");
+  });
+
+  test("contains expert profile", function() {
+    expect(res.getBody()).to.have.property("expert");
+  });
+
+  test("each profile has a description", function() {
+    for (const key of Object.keys(res.getBody())) {
+      expect(res.getBody()[key].description).to.be.a("string");
+    }
+  });
+}
+
+docs {
+  Returns the four built-in configuration profiles:
+    quick       — fast iteration, 2 chains × 300 samples
+    default     — balanced, 4 × 1000
+    big_company — TV-heavy brand production settings, 4 × 2000
+    expert      — maximum quality, 8 × 4000
+
+  No auth required. Run before creating a model run to pick the right profile.
+}

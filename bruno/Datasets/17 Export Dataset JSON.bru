@@ -1,0 +1,67 @@
+meta {
+  name: 17 Export Dataset — JSON
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/datasets/{{dataset_id}}/export?fmt=json&geo=US-East
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("dataset_id matches", function() {
+    expect(res.getBody().dataset_id).to.equal(bru.getEnvVar("dataset_id"));
+  });
+
+  test("columns array is present", function() {
+    expect(res.getBody().columns).to.be.an("array");
+    expect(res.getBody().columns).to.include("date");
+    expect(res.getBody().columns).to.include("geo");
+  });
+
+  test("rows are present", function() {
+    expect(res.getBody().rows).to.be.an("array");
+    expect(res.getBody().rows.length).to.be.above(0);
+  });
+
+  test("n_rows matches rows array length", function() {
+    expect(res.getBody().n_rows).to.equal(res.getBody().rows.length);
+  });
+
+  test("all rows have geo = US-East (geo filter applied)", function() {
+    for (const row of res.getBody().rows) {
+      expect(row.geo).to.equal("US-East");
+    }
+  });
+
+  test("first row has date field", function() {
+    expect(res.getBody().rows[0].date).to.be.a("string");
+  });
+}
+
+docs {
+  Exports the dataset as a wide-format JSON payload, filtered to US-East.
+
+  Response shape:
+    dataset_id : str
+    columns    : [str]   — ordered list of all column names
+    n_rows     : int
+    rows       : [{date, geo, channel_spend, ..., kpi, control, ...}]
+
+  Identical data to the CSV export but as a JSON array — useful for
+  frontend consumption or programmatic processing without CSV parsing.
+
+  The geo=US-East filter is applied here to keep the response small.
+  Remove it to get all geos.
+
+  Uses dataset_id saved by "01 Generate Dummy Dataset".
+}

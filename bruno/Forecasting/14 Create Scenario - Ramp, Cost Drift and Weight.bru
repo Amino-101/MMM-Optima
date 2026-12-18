@@ -1,0 +1,136 @@
+meta {
+  name: Create Scenario - Ramp, Cost Drift and Weight
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/runs/{{run_id}}/scenarios
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "Ramp + Drift + Weight Test",
+    "description": "Exercises spend_schedule ramp, per-channel overrides, and scenario-level assumptions",
+    "n_periods": 8,
+    "start_date": "2025-04-01",
+    "assumptions": {
+      "baseline_method": "auto",
+      "baseline_growth_rate": 0.05,
+      "default_cost_inflation_rate": 0.03,
+      "default_channel_weight": 1.0,
+      "adstock_carryover_enabled": true
+    },
+    "spend_plan": [
+      { "channel_id": "TV_Brand", "spend_per_period": 140000, "spend_schedule": [60000, 80000, 100000, 120000, 140000, 160000, 180000, 220000] },
+      { "channel_id": "TV_DR", "spend_per_period": 45000 },
+      { "channel_id": "Meta_Awareness", "spend_per_period": 54000 },
+      { "channel_id": "Meta_Performance", "spend_per_period": 72000, "cost_inflation_rate": 0.15 },
+      { "channel_id": "Google_Search", "spend_per_period": 45000, "weight": 1.5 },
+      { "channel_id": "Programmatic_Display", "spend_per_period": 27000 }
+    ],
+    "interval_levels": [0.8, 0.95]
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setEnvVar("scenario_id_ramp", res.getBody().id);
+    console.log("Saved scenario_id_ramp:", res.getBody().id);
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("n_periods matches", function() {
+    expect(res.getBody().n_periods).to.equal(8);
+  });
+
+  test("response echoes the assumptions actually used", function() {
+    const a = res.getBody().assumptions;
+    expect(a).to.be.an("object");
+    expect(a.baseline_growth_rate).to.equal(0.05);
+    expect(a.default_cost_inflation_rate).to.equal(0.03);
+    expect(a.adstock_carryover_enabled).to.equal(true);
+  });
+
+  test("result has baseline_method", function() {
+    expect(["flat", "trend_seasonal"]).to.include(res.getBody().result.baseline_method);
+  });
+
+  test("by_period dates are sequential from the explicit start_date", function() {
+    const periods = res.getBody().result.by_period;
+    expect(periods).to.be.an("array").with.length(8);
+    expect(periods[0].date).to.equal("2025-04-01");
+    // weekly frequency -> each row 7 days after the previous
+    const d0 = new Date(periods[0].date);
+    const d1 = new Date(periods[1].date);
+    expect((d1 - d0) / (1000 * 60 * 60 * 24)).to.equal(7);
+  });
+
+  test("ramped channel's contribution is not flat across periods", function() {
+    const periods = res.getBody().result.by_period;
+    const first = periods[0].channels["TV_Brand"];
+    const last = periods[periods.length - 1].channels["TV_Brand"];
+    expect(first).to.not.equal(last);
+    // spend_schedule ramps up monotonically -> contribution should too
+    expect(last).to.be.above(first);
+  });
+
+  test("cost_inflation_rate override is echoed on Meta_Performance", function() {
+    const ch = res.getBody().result.by_channel.find(function(c) { return c.channel_name === "Meta_Performance"; });
+    expect(ch.cost_inflation_rate).to.equal(0.15);
+  });
+
+  test("channels without a per-channel override fall back to THIS scenario's assumptions", function() {
+    const ch = res.getBody().result.by_channel.find(function(c) { return c.channel_name === "Programmatic_Display"; });
+    // Not an account-level default -- comes straight from this request's assumptions.default_cost_inflation_rate
+    expect(ch.cost_inflation_rate).to.equal(0.03);
+  });
+
+  test("weight override is echoed on Google_Search", function() {
+    const ch = res.getBody().result.by_channel.find(function(c) { return c.channel_name === "Google_Search"; });
+    expect(ch.weight).to.equal(1.5);
+  });
+
+  test("weight defaults to the scenario's assumptions.default_channel_weight elsewhere", function() {
+    const ch = res.getBody().result.by_channel.find(function(c) { return c.channel_name === "TV_DR"; });
+    expect(ch.weight).to.equal(1);
+  });
+}
+
+docs {
+  Create a scenario that exercises every lever added to ScenarioEngine this
+  session (app/services/forecasting/scenario_engine.py), all scoped to the
+  scenario itself via ScenarioAssumptions (app/schemas/forecasting/scenario.py)
+  rather than any account-level state:
+
+  - assumptions.baseline_growth_rate: 5%/yr organic/macro growth layered on
+    top of the fitted trend+seasonality extrapolation.
+  - assumptions.default_cost_inflation_rate: 3%/yr fallback applied to any
+    channel that doesn't set its own cost_inflation_rate (proven by the
+    Programmatic_Display assertion below).
+  - spend_schedule: TV_Brand ramps from $60k to $220k/week instead of a
+    flat number — proves per-period contributions actually vary and that
+    adstock carry-over (when the run has adstock_params) doesn't flatten
+    the ramp out.
+  - cost_inflation_rate: explicit 15%/yr override on Meta_Performance,
+    taking precedence over the scenario's own 3% default.
+  - weight: explicit 1.5x on Google_Search (affects optimize(), not
+    simulate()'s own totals — reported here purely for visibility).
+  - start_date: explicit 2025-04-01, verified against by_period[].date.
+
+  The response's top-level `assumptions` field echoes back exactly what was
+  used — a scenario is a fully self-describing, reproducible artifact; two
+  scenarios only ever differ by what's actually in their own request bodies,
+  never by mutable state that changed between when they were created.
+}

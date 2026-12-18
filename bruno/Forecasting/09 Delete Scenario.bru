@@ -1,0 +1,29 @@
+meta {
+  name: Delete Scenario
+  type: http
+  seq: 9
+}
+
+delete {
+  url: {{baseUrl}}/scenarios/{{scenario_id_2}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 204", function() {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  Delete a scenario document permanently.
+
+  Deletes the Aggressive Growth scenario (scenario_id_2).
+  Returns 204 No Content on success.
+  Subsequent GET /scenarios/{scenario_id_2} will return 404.
+}

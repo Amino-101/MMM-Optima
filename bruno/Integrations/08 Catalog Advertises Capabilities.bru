@@ -1,0 +1,49 @@
+meta {
+  name: 08 Catalog Advertises Capabilities
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/integrations
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("both Google providers are registered", function() {
+    const providers = res.getBody().map(i => i.provider);
+    expect(providers).to.include("google_drive");
+    expect(providers).to.include("google_bigquery");
+  });
+
+  test("every entry carries the generic capability fields", function() {
+    for (const i of res.getBody()) {
+      expect(i).to.have.property("browsable");
+      expect(i).to.have.property("resource_noun");
+      expect(i.browsable).to.be.a("boolean");
+    }
+  });
+
+  test("resource_noun distinguishes files from tables", function() {
+    const byProvider = Object.fromEntries(res.getBody().map(i => [i.provider, i]));
+    expect(byProvider["google_drive"].resource_noun).to.equal("file");
+    expect(byProvider["google_bigquery"].resource_noun).to.equal("table");
+  });
+}
+
+docs {
+  The import UI builds its source list from this response alone -- it filters
+  on `browsable && connected` and renders `display_name` / `resource_noun`,
+  with no provider names hardcoded in the frontend. That's what makes adding
+  a provider a backend-only change, so these two fields are part of the
+  contract, not incidental extras.
+}

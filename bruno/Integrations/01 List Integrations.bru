@@ -1,0 +1,44 @@
+meta {
+  name: 01 List Integrations
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/integrations
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("reports google_drive as a known provider with catalog fields", function() {
+    const statuses = res.getBody();
+    expect(statuses).to.be.an("array");
+    const google = statuses.find(function(s) { return s.provider === "google_drive"; });
+    expect(google).to.exist;
+    expect(google).to.have.property("connected");
+    expect(google.display_name).to.equal("Google Drive");
+    expect(google.auth_type).to.equal("oauth");
+    expect(google).to.have.property("configured");
+  });
+}
+
+docs {
+  Lists every registered provider's catalog info (display_name, auth_type,
+  configured) plus the current user's connection state -- always includes
+  google_drive (connected: false if never connected) rather than omitting
+  unconnected providers, so the frontend can render one card per provider
+  straight from this response with no provider-specific code.
+
+  This is provider-agnostic by design (see
+  app/services/integrations/registry.py) -- adding Snowflake/Databricks/S3
+  later means registering a new connector, not changing this endpoint.
+}

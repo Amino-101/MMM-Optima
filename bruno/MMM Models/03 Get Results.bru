@@ -1,0 +1,164 @@
+meta {
+  name: 03 Get Results
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/runs/{{run_id}}/results
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("model is trained", function() {
+    expect(res.getBody().status).to.equal("trained");
+  });
+
+  test("has fit_metrics with all fields", function() {
+    const m = res.getBody().fit_metrics;
+    expect(m).to.be.an("object");
+    expect(m.r_squared).to.be.a("number");
+    expect(m.mape).to.be.a("number");
+    expect(m.rmse).to.be.a("number");
+    expect(m.nrmse).to.be.a("number");
+  });
+
+  test("r_squared is in [0, 1]", function() {
+    const r2 = res.getBody().fit_metrics.r_squared;
+    expect(r2).to.be.at.least(0);
+    expect(r2).to.be.at.most(1);
+  });
+
+  test("mape is non-negative", function() {
+    expect(res.getBody().fit_metrics.mape).to.be.at.least(0);
+  });
+
+  test("has channel_roi array with at least one channel", function() {
+    expect(res.getBody().channel_roi).to.be.an("array");
+    expect(res.getBody().channel_roi.length).to.be.above(0);
+  });
+
+  test("each channel has full ROI posterior fields", function() {
+    const ch = res.getBody().channel_roi[0];
+    expect(ch.channel_name).to.be.a("string");
+    expect(ch.roi_mean).to.be.a("number");
+    expect(ch.roi_std).to.be.a("number");
+    expect(ch.roi_p5).to.be.a("number");
+    expect(ch.roi_p25).to.be.a("number");
+    expect(ch.roi_p75).to.be.a("number");
+    expect(ch.roi_p95).to.be.a("number");
+    expect(ch.mroi).to.be.a("number");
+    expect(ch.contribution_pct).to.be.a("number");
+  });
+
+  test("ROI credible intervals are ordered (p5 ≤ mean ≤ p95)", function() {
+    const ch = res.getBody().channel_roi[0];
+    expect(ch.roi_p5).to.be.at.most(ch.roi_mean + 0.01);
+    expect(ch.roi_mean).to.be.at.most(ch.roi_p95 + 0.01);
+  });
+
+  test("contribution_pct values sum to ≤ 100%", function() {
+    const total = res.getBody().channel_roi.reduce((s, c) => s + c.contribution_pct, 0);
+    expect(total).to.be.at.most(101);
+  });
+
+  test("has diagnostics with all convergence fields", function() {
+    const d = res.getBody().diagnostics;
+    expect(d).to.be.an("object");
+    expect(d.rhat_max).to.be.a("number");
+    expect(d.ess_bulk_min).to.be.a("number");
+    expect(d.n_divergences).to.be.a("number");
+    expect(d.converged).to.be.a("boolean");
+    expect(d.inference_method).to.be.a("string");
+  });
+
+  test("converged is consistent with actual diagnostic values", function() {
+    const d = res.getBody().diagnostics;
+    const expected = d.rhat_max < 1.01 && d.ess_bulk_min > 400 && d.n_divergences === 0;
+    expect(d.converged).to.equal(expected);
+  });
+
+  test("has baseline with contribution_pct", function() {
+    const b = res.getBody().baseline;
+    expect(b).to.be.an("object");
+    expect(b.contribution_pct).to.be.a("number");
+    expect(b.contribution_pct).to.be.at.least(0);
+    expect(b.contribution_pct).to.be.at.most(100);
+  });
+
+  test("baseline contribution_pct is not the magic-number fallback (50%)", function() {
+    // Before the fix, baseline_summary_metrics() failed silently → fell back to kpi.mean()*T*0.5 = 50%.
+    // Now it uses the real xr.Dataset extraction or kpi - media fallback.
+    // A real model will almost never give exactly 50.000.
+    const b = res.getBody().baseline;
+    expect(b.contribution_pct).to.not.equal(50.0);
+  });
+
+  test("has response_curves array", function() {
+    expect(res.getBody().response_curves).to.be.an("array");
+    expect(res.getBody().response_curves.length).to.be.above(0);
+  });
+
+  test("each response curve has saturation_pct in [0, 100]", function() {
+    res.getBody().response_curves.forEach(c => {
+      expect(c.saturation_pct).to.be.at.least(0);
+      expect(c.saturation_pct).to.be.at.most(100);
+    });
+  });
+
+  test("response curve saturation values are not all identical", function() {
+    // Before the fix: sample_prior() never called → hill_curves() always failed →
+    // fallback used same prior ec=0.5/slope=1.0 for all channels → all showed exactly 77%.
+    // Now: posterior ec_m/slope_m differ per channel → saturation_pct varies.
+    const curves = res.getBody().response_curves;
+    if (curves.length > 1) {
+      const vals = curves.map(c => c.saturation_pct);
+      const allSame = vals.every(v => v === vals[0]);
+      expect(allSame).to.equal(false);
+    }
+  });
+
+  test("has adstock_params array covering every response-curve channel", function() {
+    const adstock = res.getBody().adstock_params;
+    const curves = res.getBody().response_curves;
+    expect(adstock).to.be.an("array");
+    expect(adstock.length).to.equal(curves.length);
+  });
+
+  test("each adstock param has alpha in [0, 1] and a positive max_lag", function() {
+    res.getBody().adstock_params.forEach(a => {
+      expect(a.channel_id).to.be.a("string");
+      expect(a.alpha).to.be.at.least(0);
+      expect(a.alpha).to.be.at.most(1);
+      expect(a.max_lag).to.be.above(0);
+    });
+  });
+}
+
+docs {
+  Returns the full model results after fitting completes.
+
+  Key fields:
+    fit_metrics       R², MAPE, RMSE, nRMSE
+    channel_roi       ROI posterior per channel (mean, std, p5/p25/p75/p95, mROI, contribution %)
+    diagnostics       rhat_max (from max_rhat column), ess_bulk_min (ArviZ), n_divergences, converged
+                      converged = rhat_max < 1.01 AND ess_bulk_min > 400 AND n_divergences = 0
+    baseline          Non-media baseline contribution — extracted from baseline_summary_metrics()
+                      xr.Dataset["pct_of_contribution"].sel(metric="mean", distribution="posterior")
+                      Fallback: kpi_total - sum(channel_contributions)
+    response_curves   Per-channel curves in revenue units (Hill scaled to mean_contribution)
+    adstock_params    Per-channel geometric adstock decay (alpha, posterior mean for
+                      Meridian / fixed config value for BayesianMMM) + max_lag window.
+                      Added so ScenarioEngine can model carry-over without re-fitting —
+                      see app/services/forecasting/scenario_engine.py.
+
+  Returns 409 if the model is not yet trained — poll "02 Get Run Status" first.
+}

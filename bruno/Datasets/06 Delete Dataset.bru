@@ -1,0 +1,27 @@
+meta {
+  name: 06 Delete Dataset
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/datasets/{{dataset_id}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 204", function() {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  Cascade-deletes everything attached to the dataset:
+  channels, channel_groups, data_points, controls, kpi_points.
+  Verify in Compass — all five collections should drop the rows.
+}

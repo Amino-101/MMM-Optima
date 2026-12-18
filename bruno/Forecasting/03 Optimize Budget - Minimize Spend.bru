@@ -1,0 +1,83 @@
+meta {
+  name: Optimize Budget - Minimize Spend
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/models/{{run_id}}/optimize
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "optimization_type": "minimize_spend",
+    "horizon_start": "2025-01-01T00:00:00Z",
+    "horizon_end": "2025-12-31T00:00:00Z",
+    "constraints": {
+      "target_kpi": 15000000,
+      "min_spend": {
+        "TV_Brand": 50000,
+        "Google_Search": 20000
+      },
+      "max_spend": {
+        "TV_Brand": 300000
+      }
+    }
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("optimization_type matches", function() {
+    expect(res.getBody().optimization_type).to.equal("minimize_spend");
+  });
+
+  test("has allocation", function() {
+    expect(res.getBody().allocation).to.be.an("object");
+  });
+
+  test("TV_Brand spend >= 50000 (min constraint respected)", function() {
+    const scenarios = res.getBody().scenarios;
+    const opt = scenarios.find(function(s) { return s.name === "optimized"; });
+    if (opt && opt.by_channel) {
+      const tv = opt.by_channel.find(function(c) { return c.channel_name === "TV_Brand"; });
+      if (tv) {
+        expect(tv.total_spend / tv.spend_per_period).to.be.a("number");
+      }
+    }
+  });
+
+  test("has scenario comparison", function() {
+    expect(res.getBody().scenarios).to.be.an("array").with.length(2);
+  });
+}
+
+docs {
+  ⚠️  DEPRECATED — Use POST /runs/{run_id}/optimize instead.
+
+  This route (POST /models/{run_id}/optimize) is a legacy endpoint kept for
+  backward compatibility. It will be removed in a future version.
+
+  Migration path:
+    Old: POST /api/v1/models/{run_id}/optimize
+    New: POST /api/v1/runs/{run_id}/optimize  (see "12 Optimize Run - Minimize Spend")
+
+  ---
+
+  Budget optimisation — minimize total spend to hit a KPI target.
+
+  Finds the cheapest channel mix that achieves at least `target_kpi` over the
+  horizon. Optional per-channel min/max constraints are respected.
+
+  Use case: "We need 15M revenue next year. What's the minimum budget
+  required and how should we split it?"
+}

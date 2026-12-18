@@ -1,0 +1,85 @@
+meta {
+  name: Create Scenario - Aggressive
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/runs/{{run_id}}/scenarios
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "Aggressive Growth Q1 2025",
+    "description": "30% budget increase, reallocated towards high-ROI digital channels",
+    "n_periods": 13,
+    "spend_plan": [
+      { "channel_id": "TV_Brand", "spend_per_period": 140000 },
+      { "channel_id": "TV_DR", "spend_per_period": 40000 },
+      { "channel_id": "Meta_Awareness", "spend_per_period": 75000 },
+      { "channel_id": "Meta_Performance", "spend_per_period": 110000 },
+      { "channel_id": "Google_Search", "spend_per_period": 85000 },
+      { "channel_id": "Programmatic_Display", "spend_per_period": 50000 }
+    ],
+    "interval_levels": [0.8, 0.95]
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setEnvVar("scenario_id_2", res.getBody().id);
+    console.log("Saved scenario_id_2:", res.getBody().id);
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("has scenario id", function() {
+    expect(res.getBody().id).to.be.a("string");
+  });
+
+  test("name matches", function() {
+    expect(res.getBody().name).to.equal("Aggressive Growth Q1 2025");
+  });
+
+  test("total_spend is higher than conservative scenario", function() {
+    const totalSpend = res.getBody().result.total_spend;
+    expect(totalSpend).to.be.above(4000000);
+  });
+
+  test("has simulation results", function() {
+    const r = res.getBody().result;
+    expect(r.total_predicted_kpi).to.be.above(0);
+    expect(r.by_period.length).to.equal(13);
+    expect(r.by_channel.length).to.be.above(0);
+  });
+
+  test("digital channels have higher spend than TV_DR", function() {
+    const channels = res.getBody().result.by_channel;
+    const google = channels.find(function(c) { return c.channel_name === "Google_Search"; });
+    const tvdr = channels.find(function(c) { return c.channel_name === "TV_DR"; });
+    if (google && tvdr) {
+      expect(google.spend_per_period).to.be.above(tvdr.spend_per_period);
+    }
+  });
+}
+
+docs {
+  Create and simulate a named scenario — Aggressive Growth Q1 2025.
+
+  30% budget increase with digital reallocation: cuts TV_DR, boosts
+  Meta_Performance and Google_Search. This is designed to compare
+  against the Conservative scenario.
+
+  The scenario_id_2 env var is saved so it can be used in the Compare
+  Scenarios request alongside scenario_id (Conservative).
+}

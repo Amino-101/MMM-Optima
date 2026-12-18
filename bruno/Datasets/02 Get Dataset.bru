@@ -1,0 +1,31 @@
+meta {
+  name: 02 Get Dataset
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/datasets/{{dataset_id}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("matches the id we requested", function() {
+    expect(res.getBody().id).to.equal(bru.getEnvVar("dataset_id"));
+  });
+
+  test("populations dict has an entry per geo", function() {
+    const body = res.getBody();
+    expect(Object.keys(body.populations).length).to.equal(body.geos.length);
+  });
+}
+​

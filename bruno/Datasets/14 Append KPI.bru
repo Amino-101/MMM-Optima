@@ -1,0 +1,55 @@
+meta {
+  name: 14 Append KPI
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/datasets/{{dataset_id}}/kpi
+  body: multipart-form
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:multipart-form {
+  file: @file(../samples/kpi_long.csv)
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("dataset_id matches", function() {
+    expect(res.getBody().id).to.equal(bru.getEnvVar("dataset_id"));
+  });
+
+  test("updated_at is set after append", function() {
+    expect(res.getBody().updated_at).to.not.be.null;
+  });
+}
+
+docs {
+  Appends or replaces KPI data in an existing dataset.
+
+  Required CSV columns: date, value
+  Optional column    : geo  (defaults to "national" if absent)
+
+  The sample file at bruno/samples/kpi_long.csv contains weekly revenue
+  for US-East and US-West over 9 weeks.
+
+  Use this endpoint when you imported media data first (via /import with
+  file_type=media) and want to add revenue/KPI data separately — a very
+  common scenario when data comes from different source systems.
+
+  Upsert semantics: existing KPI rows for the same (geo, date) are
+  replaced; rows for new (geo, date) pairs are inserted.
+
+  The dataset's time_start, time_end, and updated_at are refreshed automatically.
+
+  NOTE: Use dataset_id from "01 Generate Dummy Dataset" or "07 Import CSV Media".
+  The dummy dataset already has KPI — this test will replace the first 18 weeks.
+}

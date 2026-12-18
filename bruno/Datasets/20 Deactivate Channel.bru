@@ -1,0 +1,51 @@
+meta {
+  name: 20 Deactivate Channel
+  type: http
+  seq: 20
+}
+
+patch {
+  url: {{baseUrl}}/channels/{{channel_id}}/active
+  body: none
+  auth: bearer
+}
+
+params:query {
+  is_active: false
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("is_active is false", function() {
+    expect(res.getBody().is_active).to.equal(false);
+  });
+
+  test("channel id matches", function() {
+    expect(res.getBody().id).to.be.a("string");
+  });
+}
+
+docs {
+  Excludes a channel from modelling without deleting it.
+  Works on any channel — source or derived.
+
+  Body: none.
+  Query param: is_active=false
+
+  The channel and all its data are preserved in the dataset.
+  It will be excluded from model training and budget optimisation
+  until re-activated with "21 Reactivate Channel".
+
+  The frontend shows excluded channels dimmed with a strikethrough
+  and an EyeOff icon. The "excluded" badge appears in the channels
+  section header.
+
+  Run "04 List Channels" first so {{channel_id}} is set in your env.
+}

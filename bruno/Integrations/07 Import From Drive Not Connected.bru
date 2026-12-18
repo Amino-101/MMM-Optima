@@ -1,0 +1,49 @@
+meta {
+  name: 07 Import From Drive Not Connected
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/projects/{{project_id}}/import/google-drive
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "file_id": "does-not-matter",
+    "name": "Bruno Drive Import Test",
+    "file_type": "combined",
+    "kpi_name": "revenue"
+  }
+}
+
+tests {
+  test("status is 201 (connected, real file) or 400 (not connected)", function() {
+    expect([201, 400]).to.include(res.getStatus());
+  });
+
+  test("when not connected, explains why", function() {
+    if (res.getStatus() === 400) {
+      expect(res.getBody().detail.toLowerCase()).to.include("connect");
+    }
+  });
+}
+
+docs {
+  Requires "Projects -> 01 Create Project" to have run first (needs
+  project_id env var).
+
+  Only automatable end-to-end on an environment with a live Drive
+  connection AND a real file_id from that account, neither of which Bruno
+  can produce on its own -- so this only exercises the "not connected"
+  guard clause here. The mocked success path (a fake connected account, a
+  monkeypatched CSV download, asserting the dataset actually gets created
+  with the right channel count) lives in
+  tests/integration/test_integrations_api.py::TestImportFromDrive.
+}

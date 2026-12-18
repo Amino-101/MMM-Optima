@@ -1,0 +1,89 @@
+meta {
+  name: 08 Import CSV Combined (wide format)
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/projects/{{project_id}}/import
+  body: multipart-form
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+params:query {
+  column_mapping: {"date_col":"date","geo_col":"region","kpi_col":"revenue","media_cols":{"TV_Brand":{"spend":"tv_spend","impressions":"tv_impressions"},"Meta_Performance":{"spend":"meta_spend","impressions":"meta_impressions"},"Google_Search":{"spend":"google_spend"}},"control_cols":{"price_index":{"col":"priceidx","category":"price"},"holiday":{"col":"isholiday","category":"holiday"}}}
+}
+
+body:multipart-form {
+  name: CSV Combined Import Test
+  file_type: combined
+  frequency: weekly
+  kpi_name: revenue
+  currency: USD
+  description: Imported from combined_wide.csv — 3 channels + KPI + 2 controls
+  file: @file(../samples/combined_wide.csv)
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    const id = res.getBody().id;
+    bru.setEnvVar("combined_dataset_id", id);
+    bru.setEnvVar("dataset_id", id);
+    console.log("Saved combined_dataset_id:", id);
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("returns an id", function() {
+    expect(res.getBody().id).to.be.a("string");
+  });
+
+  test("3 channels detected", function() {
+    expect(res.getBody().n_channels).to.equal(3);
+  });
+
+  test("geos populated", function() {
+    expect(res.getBody().geos.length).to.be.above(0);
+  });
+
+  test("raw_source is combined csv_upload", function() {
+    expect(res.getBody().raw_source.kind).to.equal("csv_upload");
+    expect(res.getBody().raw_source.file_type).to.equal("combined");
+  });
+}
+
+docs {
+  Imports a combined wide-format CSV (one row per date × geo, all metrics as columns).
+
+  KEPT DELIBERATELY AS-IS. The UI no longer sends a mapping this way -- it is
+  built by picking columns (see 22/23) and sent as a form field. This request
+  is now the regression test proving the older query-parameter form and the
+  nested media_cols shape both still parse, for any client that saved one.
+
+  The column_mapping JSON query param tells the API which columns map to which canonical fields:
+    date_col    — column holding the date
+    geo_col     — column holding the geo/region
+    kpi_col     — column holding the KPI value (revenue, conversions, etc.)
+    media_cols  — {channel_name: {metric_type: col_name}}
+    control_cols — {var_name: {col: col_name, category: control_category}}
+
+  NOTE: column names in the mapping are lowercased automatically (the CSV parser
+  normalises all headers to lowercase), so "TV_Spend" → "tv_spend".
+
+  The sample file at bruno/samples/combined_wide.csv has columns:
+    Date, Region, TV_Spend, TV_Impressions, Meta_Spend, Meta_Impressions,
+    Google_Spend, Revenue, PriceIdx, IsHoliday
+
+  Run "Auth → 02 Login" + "Projects → 01 Create Project" first.
+
+  Also saves the dataset_id env var so subsequent tests (validate, stats, export, etc.)
+  can reference this dataset automatically.
+}

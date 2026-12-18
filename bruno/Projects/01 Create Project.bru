@@ -1,0 +1,64 @@
+meta {
+  name: 01 Create Project
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/projects
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "My First MMM Project",
+    "description": "Pilot run to validate the Meridian pipeline.",
+    "config": {
+      "currency": "USD",
+      "country": "US"
+    }
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    const id = res.getBody().id;
+    bru.setEnvVar("project_id", id);
+    console.log("Saved project_id:", id);
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("returns an id", function() {
+    expect(res.getBody().id).to.be.a("string");
+    expect(res.getBody().id.length).to.be.above(10);
+  });
+
+  test("defaults to draft status", function() {
+    expect(res.getBody().status).to.equal("draft");
+  });
+
+  test("owner is the logged-in user", function() {
+    expect(res.getBody().user_id).to.be.a("string");
+  });
+
+  test("config round-trips", function() {
+    expect(res.getBody().config.currency).to.equal("USD");
+  });
+}
+
+docs {
+  Creates a project under the currently authenticated user.
+  The returned `id` is auto-saved to the env as `project_id` so
+  the rest of this folder (Get / Update / Delete) can reuse it.
+}
+​

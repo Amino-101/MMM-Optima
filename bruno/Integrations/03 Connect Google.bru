@@ -1,0 +1,51 @@
+meta {
+  name: 03 Connect Google
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/integrations/google_drive/connect
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200 (configured) or 501 (not configured)", function() {
+    expect([200, 501]).to.include(res.getStatus());
+  });
+
+  test("when configured, returns a real Google consent URL", function() {
+    if (res.getStatus() === 200) {
+      const url = res.getBody().authorization_url;
+      expect(url).to.include("accounts.google.com/o/oauth2/v2/auth");
+      expect(url).to.include("access_type=offline");
+      expect(url).to.include("prompt=consent");
+      expect(url).to.include("state=");
+    }
+  });
+
+  test("when not configured, explains what's missing", function() {
+    if (res.getStatus() === 501) {
+      expect(res.getBody().detail.toLowerCase()).to.include("google");
+    }
+  });
+}
+
+docs {
+  GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET are blank by default (see
+  .env.example) so the app runs without this feature configured --
+  this test passes either way, since whether Google Cloud credentials
+  exist on this particular server is an environment fact, not something
+  the API contract should fail on.
+
+  The actual OAuth round-trip (clicking through Google's real consent
+  screen, landing on /settings?connections=google_connected, and the
+  encrypted refresh token showing up in MongoDB) can only be verified by
+  a live browser walk-through -- see the "Verification" section of the
+  Google Drive integration plan. It isn't automatable here.
+}

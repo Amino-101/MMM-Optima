@@ -1,0 +1,29 @@
+meta {
+  name: 04 Disconnect When Not Connected
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/integrations/google_drive
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 204 even when nothing was connected", function() {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  Disconnect is idempotent: deleting a connection that doesn't exist is
+  a no-op success, not a 404 -- matches the "disconnect" button always
+  being safe to click, and mirrors how DELETE endpoints behave elsewhere
+  in this app when the end state (not connected / doesn't exist) is
+  already true.
+}

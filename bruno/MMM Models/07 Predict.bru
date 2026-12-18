@@ -1,0 +1,105 @@
+meta {
+  name: 07 Predict
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/runs/{{run_id}}/predict
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "periods": 13,
+    "channel_spend": {},
+    "control_values": {}
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("periods matches request", function() {
+    expect(res.getBody().periods).to.equal(13);
+  });
+
+  test("total_predicted_kpi is positive", function() {
+    expect(res.getBody().total_predicted_kpi).to.be.above(0);
+  });
+
+  test("predictions array has 13 items", function() {
+    expect(res.getBody().predictions).to.be.an("array");
+    expect(res.getBody().predictions.length).to.equal(13);
+  });
+
+  test("each prediction has kpi_predicted", function() {
+    expect(res.getBody().predictions[0].kpi_predicted).to.be.a("number");
+    expect(res.getBody().predictions[0].kpi_predicted).to.be.above(0);
+  });
+
+  test("each prediction has baseline component", function() {
+    const p = res.getBody().predictions[0];
+    expect(p.baseline).to.be.a("number");
+    expect(p.baseline).to.be.above(0);
+  });
+
+  test("baseline is a realistic fraction of kpi_predicted (between 10% and 95%)", function() {
+    const p = res.getBody().predictions[0];
+    const baslineShare = p.baseline / p.kpi_predicted;
+    expect(baslineShare).to.be.above(0.10);
+    expect(baslineShare).to.be.below(0.95);
+  });
+
+  test("each prediction has channel contributions dict", function() {
+    const p = res.getBody().predictions[0];
+    expect(p.channels).to.be.an("object");
+    expect(Object.keys(p.channels).length).to.be.above(0);
+  });
+
+  test("all period numbers are sequential starting from 1", function() {
+    const preds = res.getBody().predictions;
+    preds.forEach((p, i) => expect(p.period).to.equal(i + 1));
+  });
+
+  test("total_predicted_kpi ≈ sum of per-period kpi_predicted", function() {
+    const preds = res.getBody().predictions;
+    const sum = preds.reduce((acc, p) => acc + p.kpi_predicted, 0);
+    expect(sum).to.be.closeTo(res.getBody().total_predicted_kpi, 1);
+  });
+}
+
+docs {
+  Predicts KPI for a future spend scenario using posterior ROI estimates.
+
+  Methodology:
+    kpi_per_period = baseline_per_period + sum_c(spend_c × roi_mean_c)
+
+  baseline_per_period is derived from the posterior baseline_summary_metrics
+  (total posterior baseline / number of historical periods), NOT a hardcoded fraction.
+
+  channel_spend keys can be channel_id or channel_name. Channels not listed
+  default to their historical mean spend.
+
+  Request body:
+    periods         number of future periods to predict (1–104)
+    channel_spend   per-channel spend per period
+    control_values  per-control-variable value (keyed by name)
+
+  Example with explicit spend:
+  {
+    "periods": 13,
+    "channel_spend": {
+      "TV_Brand": 150000,
+      "Meta_Performance": 80000,
+      "Google_Search": 50000
+    }
+  }
+}

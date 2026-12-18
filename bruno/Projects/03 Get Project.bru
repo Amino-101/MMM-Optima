@@ -1,0 +1,34 @@
+meta {
+  name: 03 Get Project
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/projects/{{project_id}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns the same id we requested", function() {
+    expect(res.getBody().id).to.equal(bru.getEnvVar("project_id"));
+  });
+
+  test("payload contains the expected fields", function() {
+    const body = res.getBody();
+    expect(body.name).to.be.a("string");
+    expect(body.user_id).to.be.a("string");
+    expect(body.status).to.be.a("string");
+    expect(body.created_at).to.be.a("string");
+  });
+}
+​

@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+/* =========================================================================
+   MMM Optima design tokens: single source of truth, shared with the
+   marketing site. Every colour in the app resolves here — there are no
+   hardcoded hex values anywhere else in src/.
+
+   The app is dark-only, so the dark values live on bare :root rather than
+   under a media query. The token *names* match the site so the two stay in
+   step; that is not an invitation to add a light theme here.
+   ========================================================================= */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces, darkest to lightest */
+  --ground:         #070f11;
+  --surface-sunken: #0a1417;
+  --surface-1:      #0f1d21;
+  --surface-2:      #15272c;
+  --surface-3:      #1b3138;
+
+  /* Rules and control boundaries */
+  --line:           #1e353b;
+  --line-strong:    #2f545e;
+  --control-border: #5d8894;   /* clears 3:1 against both the page and a field fill */
+
+  /* Text */
+  --text:           #e6f0f1;
+  --text-secondary: #a3b8bc;
+  --text-muted:     #7a9096;
+
+  /* Structural accent: petrol. Chrome only, never a data series. */
+  --accent:       #67b4ce;
+  --accent-hover: #8ac9de;
+  --accent-soft:  #13303a;
+  --accent-line:  #2c5c6c;
+  --accent-ink:   #04181f;   /* text on an accent fill */
+
+  /* Signal: ochre. Reserved for marginal return, warnings, and the one
+     primary action on a screen. Never twice in the same view. */
+  --signal:       #e0913f;
+  --signal-hover: #eda75c;
+  --signal-soft:  #2d2011;
+  --signal-ink:   #170e02;
+
+  /* Semantic. Deliberately outside the brand accent. */
+  --good:      #54b98a;  --good-soft:     #10291f;
+  --warning:   #d9b740;  --warning-soft:  #2b2410;
+  --critical:  #e8695f;  --critical-soft: #2e1513;
+
+  /* Categorical channel ink. Data only, never chrome. Assign in this fixed
+     order and never cycle; a 7th series folds into "Other" or gets faceted. */
+  --ch-1: #3987e5;  /* blue    */
+  --ch-2: #199e70;  /* aqua    */
+  --ch-3: #9085e9;  /* violet  */
+  --ch-4: #008300;  /* green   */
+  --ch-5: #d55181;  /* magenta */
+  --ch-6: #c98500;  /* yellow  */
+
+  /* Chart furniture */
+  --grid: #182e34;
+  --axis: #4a737d;
+
+  /* Type. Newsreader is for page titles and empty-state headings only —
+     a serif at 20px in a dense data view reads as a mistake. */
+  --font-display: 'Newsreader', 'Iowan Old Style', Georgia, serif;
+  --font-sans:    'Public Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono:    'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
+
+  /* Shape: an instrument has tight corners, not pills. These deliberately
+     override Tailwind's own --radius-* defaults, so `rounded-sm` is 2px and
+     `rounded-lg` 6px rather than 4px and 8px. */
+  --radius-sm: 2px;
+  --radius:    4px;
+  --radius-lg: 6px;
+
+  /* Motion: one easing curve everywhere, three durations. */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 180ms;
+  --dur:      280ms;
+  --dur-slow: 420ms;
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-control-border: var(--control-border);
+  --color-text: var(--text);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-signal: var(--signal);
+  --color-good: var(--good);
+  --color-warning: var(--warning);
+  --color-critical: var(--critical);
+
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  --ease-instrument: var(--ease);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--ground);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Every column of digits gets tabular figures: without them a number that
+   updates jitters horizontally and columns of digits do not line up. */
+table,
+.tnum,
+[data-numeric] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Recharts draws ticks, axis titles and in-plot labels as SVG <text>. Those
+   are figures the reader compares, so they take the mono face and tabular
+   figures like every other numeral in the app. */
+svg text {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One focus treatment for the whole app. `:focus-visible` rather than
+   `:focus` so a mouse click does not paint a ring, and unlayered so it wins
+   over any utility that tries to remove the outline. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Two places the global ring is noise rather than an affordance.
+
+   1. A *bare* input — `bg-transparent`, no border of its own — is a part of its
+      surrounding shell, not a control in its own right. Ringing the input drew a
+      rectangle inside the shell's rectangle. Browsers match `:focus-visible` on
+      every focused text input, mouse or keyboard, so this appeared on click.
+      The indicator moves to the shell's border: still visible to someone
+      arriving by keyboard, no box-in-a-box. */
+input.bg-transparent:focus-visible,
+input[data-filter]:focus-visible {
+  outline: none;
+}
+input[data-filter]:focus-visible {
+  border-color: var(--accent);
+}
+*:has(> input.bg-transparent:focus-visible),
+*:has(> * > input.bg-transparent:focus-visible) {
+  border-color: var(--accent);
+}
+
+/* 2. Charts and scroll containers. Recharts marks its wrapper tabbable and
+      browsers focus a scrollable box, but neither is keyboard-operable here —
+      you click a chart to get its export menu, not to operate it. `:focus`
+      rather than `:focus-visible` because a right-click focuses the element in
+      some browsers, which is precisely when the ring was appearing. */
+.recharts-wrapper:focus,
+.recharts-wrapper *:focus,
+.recharts-surface:focus,
+[data-no-focus-ring]:focus,
+[data-no-focus-ring] > table:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--surface-1); }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--control-border); }

@@ -1,0 +1,127 @@
+meta {
+  name: Create Scenario - Conservative
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/runs/{{run_id}}/scenarios
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "Conservative Q1 2025",
+    "description": "10% budget reduction across all channels — cost-cutting scenario",
+    "n_periods": 13,
+    "spend_plan": [
+      { "channel_id": "TV_Brand", "spend_per_period": 135000 },
+      { "channel_id": "TV_DR", "spend_per_period": 45000 },
+      { "channel_id": "Meta_Awareness", "spend_per_period": 54000 },
+      { "channel_id": "Meta_Performance", "spend_per_period": 72000 },
+      { "channel_id": "Google_Search", "spend_per_period": 45000 },
+      { "channel_id": "Programmatic_Display", "spend_per_period": 27000 }
+    ],
+    "interval_levels": [0.8, 0.95]
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setEnvVar("scenario_id", res.getBody().id);
+    console.log("Saved scenario_id:", res.getBody().id);
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("has scenario id", function() {
+    expect(res.getBody().id).to.be.a("string");
+  });
+
+  test("run_id matches", function() {
+    expect(res.getBody().run_id).to.equal(bru.getEnvVar("run_id"));
+  });
+
+  test("name matches", function() {
+    expect(res.getBody().name).to.equal("Conservative Q1 2025");
+  });
+
+  test("n_periods matches", function() {
+    expect(res.getBody().n_periods).to.equal(13);
+  });
+
+  test("has result object", function() {
+    expect(res.getBody().result).to.be.an("object");
+  });
+
+  test("result has total_predicted_kpi", function() {
+    expect(res.getBody().result.total_predicted_kpi).to.be.a("number");
+    expect(res.getBody().result.total_predicted_kpi).to.be.above(0);
+  });
+
+  test("result has total_spend", function() {
+    expect(res.getBody().result.total_spend).to.be.a("number");
+    expect(res.getBody().result.total_spend).to.be.above(0);
+  });
+
+  test("result has roi", function() {
+    expect(res.getBody().result.roi).to.be.a("number");
+  });
+
+  test("result has by_channel array", function() {
+    const channels = res.getBody().result.by_channel;
+    expect(channels).to.be.an("array");
+    expect(channels.length).to.be.above(0);
+  });
+
+  test("each channel has required fields", function() {
+    const channels = res.getBody().result.by_channel;
+    channels.forEach(function(ch) {
+      expect(ch).to.have.property("channel_name");
+      expect(ch).to.have.property("spend_per_period");
+      expect(ch).to.have.property("total_contribution");
+      expect(ch).to.have.property("roi");
+    });
+  });
+
+  test("result has by_period array with 13 rows", function() {
+    const periods = res.getBody().result.by_period;
+    expect(periods).to.be.an("array");
+    expect(periods.length).to.equal(13);
+  });
+
+  test("result has prediction_intervals", function() {
+    const pi = res.getBody().result.prediction_intervals;
+    expect(pi).to.have.property("80");
+    expect(pi).to.have.property("95");
+    expect(pi["80"].lower).to.be.below(pi["80"].upper);
+  });
+}
+
+docs {
+  Create and simulate a named scenario — Conservative Q1 2025.
+
+  This scenario represents a 10% budget cut across all channels.
+  The engine immediately simulates it using Hill-function response curves
+  and persists the result to MongoDB.
+
+  channel_id can be the real MongoDB ObjectId OR the channel name —
+  the ScenarioEngine resolves both.
+
+  The response includes full simulation output:
+  - total_predicted_kpi: aggregate KPI over 13 periods
+  - total_spend: total budget used
+  - roi: media KPI / total media spend
+  - by_channel: per-channel contribution and ROI
+  - by_period: period-by-period KPI breakdown
+  - prediction_intervals: 80% and 95% credible intervals
+}

@@ -1,0 +1,42 @@
+meta {
+  name: 07 Register Invalid Email
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/auth/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "not-an-email",
+    "username": "validuser",
+    "password": "StrongPass123!"
+  }
+}
+
+tests {
+  test("status is 422 Unprocessable Entity", function() {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("error references the email field", function() {
+    const detail = res.getBody().detail;
+    expect(detail).to.be.an("array");
+    const emailError = detail.find(function(e) {
+      return JSON.stringify(e.loc).includes("email");
+    });
+    expect(emailError).to.not.be.undefined;
+  });
+}
+
+docs {
+  Negative test — invalid email format.
+
+  Pydantic validates EmailStr on the UserCreate schema.
+  Sending a plain string without an @ should return 422 with
+  a detail array pointing to the "email" field.
+}

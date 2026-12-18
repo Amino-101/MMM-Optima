@@ -1,0 +1,28 @@
+meta {
+  name: 13 Delete Run
+  type: http
+  seq: 13
+}
+
+delete {
+  url: {{baseUrl}}/runs/{{expert_run_id}}
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 204 No Content", function() {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  Permanently deletes a model run and all stored results.
+  This action is irreversible.
+
+  Uses expert_run_id (saved by "11 Create Run Expert Profile").
+  The main run_id is preserved for further tests.
+}

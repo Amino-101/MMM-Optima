@@ -1,0 +1,118 @@
+meta {
+  name: 06 Get Response Curves
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/runs/{{run_id}}/response-curves
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns an array with at least one curve", function() {
+    expect(res.getBody()).to.be.an("array");
+    expect(res.getBody().length).to.be.above(0);
+  });
+
+  test("each curve has channel identity fields", function() {
+    const c = res.getBody()[0];
+    expect(c.channel_id).to.be.a("string");
+    expect(c.channel_name).to.be.a("string");
+  });
+
+  test("each curve has points array", function() {
+    expect(res.getBody()[0].points).to.be.an("array");
+    expect(res.getBody()[0].points.length).to.be.above(0);
+  });
+
+  test("points have spend, response, and marginal_response", function() {
+    const p = res.getBody()[0].points[0];
+    expect(p.spend).to.be.a("number");
+    expect(p.response).to.be.a("number");
+    expect(p.marginal_response).to.be.a("number");
+  });
+
+  test("first point starts at zero spend", function() {
+    expect(res.getBody()[0].points[0].spend).to.equal(0);
+  });
+
+  test("response is monotonically non-decreasing (diminishing returns shape)", function() {
+    const pts = res.getBody()[0].points;
+    let ok = true;
+    for (let i = 1; i < pts.length; i++) {
+      if (pts[i].response < pts[i-1].response - 0.01) { ok = false; break; }
+    }
+    expect(ok).to.equal(true);
+  });
+
+  test("marginal_response is non-negative at first point", function() {
+    expect(res.getBody()[0].points[0].marginal_response).to.be.at.least(0);
+  });
+
+  test("saturation_pct is between 0 and 100 for all channels", function() {
+    res.getBody().forEach(c => {
+      expect(c.saturation_pct).to.be.at.least(0);
+      expect(c.saturation_pct).to.be.at.most(100);
+    });
+  });
+
+  test("saturation_pct values are not all identical (each channel has its own curve)", function() {
+    // Before the fix, all channels returned the same prior-based fallback (77%).
+    // Now they use posterior ec_m/slope_m or hill_curves() — values must differ across channels
+    // unless the model genuinely learned identical saturation, which is extremely unlikely.
+    const curves = res.getBody();
+    if (curves.length > 1) {
+      const vals = curves.map(c => c.saturation_pct);
+      const allSame = vals.every(v => v === vals[0]);
+      expect(allSame).to.equal(false);
+    }
+  });
+
+  test("current_spend_mean is positive", function() {
+    expect(res.getBody()[0].current_spend_mean).to.be.above(0);
+  });
+
+  test("current_response is between 0 and max response on the curve", function() {
+    const c = res.getBody()[0];
+    const maxResp = Math.max(...c.points.map(p => p.response));
+    expect(c.current_response).to.be.at.least(0);
+    expect(c.current_response).to.be.at.most(maxResp + 0.01);
+  });
+
+  test("response values are in revenue units (not Hill [0,1] fraction)", function() {
+    // The fix scales Hill function output to revenue: current_response ≈ mean_contribution_per_period.
+    // This should be a meaningful number (> 1), not a tiny 0–1 fraction.
+    const c = res.getBody()[0];
+    expect(c.current_response).to.be.above(1);
+  });
+}
+
+docs {
+  Returns the spend-response (saturation) curves for each channel in REVENUE UNITS.
+
+  Response curve resolution: n_bins points from $0 to max observed spend.
+  saturation_pct = current_response / max_response × 100  (per-channel, real from posterior)
+  marginal_response = finite-difference dy/dx between consecutive curve points
+
+  Curve source (priority order):
+    1. hill_curves(n_bins) posterior — requires sample_prior() to have been called in fit()
+       Y values (Hill 0-1) are scaled to revenue: scale = mean_contribution / hill(mean_spend)
+    2. Posterior ec_m / slope_m from inference_data.posterior — per-channel, different shapes
+    3. Prior parameters only (last resort — same default shape for all channels)
+
+  Path 2 and 3 only activate if hill_curves() fails (e.g. prior not sampled, Meridian error).
+
+  Saturation interpretation:
+    saturation_pct < 60%  → room to scale spend
+    saturation_pct 60–80% → approaching diminishing returns
+    saturation_pct > 80%  → at or near the response ceiling — consider reallocating
+}

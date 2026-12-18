@@ -1,0 +1,48 @@
+meta {
+  name: 05 List Channel Groups
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/datasets/{{dataset_id}}/groups
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("each group has id, name, explicit_channel_ids", function() {
+    res.getBody().forEach(g => {
+      expect(g.id).to.be.a("string");
+      expect(g.name).to.be.a("string");
+      expect(g.explicit_channel_ids).to.be.an("array");
+    });
+  });
+
+  test("save first group_id to env", function() {
+    const groups = res.getBody();
+    if (groups.length > 0) {
+      bru.setVar("group_id", groups[0].id);
+    }
+  });
+}
+
+docs {
+  Returns user-created channel groups for the dataset.
+  Schema: { id, name, description?, dataset_id, explicit_channel_ids[], created_at }
+
+  Groups are explicit membership lists — a channel belongs to a group
+  because it was added by the user (via POST /datasets/{id}/groups),
+  not via automatic tag matching.
+
+  Use "18 Create Channel Group" to create one first if the list is empty.
+}
+​

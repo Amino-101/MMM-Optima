@@ -1,0 +1,61 @@
+meta {
+  name: 18 Create Channel Group
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/datasets/{{dataset_id}}/groups
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "Upper Funnel",
+    "description": "Brand-building channels — TV and Programmatic Display",
+    "explicit_channel_ids": ["{{channel_id}}"]
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("group has id and name", function() {
+    const g = res.getBody();
+    expect(g.id).to.be.a("string");
+    expect(g.name).to.equal("Upper Funnel");
+  });
+
+  test("explicit_channel_ids matches what was sent", function() {
+    const g = res.getBody();
+    expect(g.explicit_channel_ids).to.be.an("array");
+    expect(g.explicit_channel_ids.length).to.equal(1);
+  });
+
+  test("save group_id to env", function() {
+    bru.setVar("group_id", res.getBody().id);
+  });
+}
+
+docs {
+  Creates a named channel group with an explicit list of member channel IDs.
+
+  Body:
+    name                  — required, string
+    description           — optional, string
+    explicit_channel_ids  — list of channel ObjectId strings (from List Channels)
+
+  All channel IDs must belong to the same dataset — the backend validates
+  this and returns 422 if any ID is foreign or invalid.
+
+  Run "04 List Channels" first so {{channel_id}} is populated in your env.
+  You can pass multiple IDs:
+    "explicit_channel_ids": ["id1", "id2", "id3"]
+}

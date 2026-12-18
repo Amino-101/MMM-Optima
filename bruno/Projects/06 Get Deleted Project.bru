@@ -1,0 +1,30 @@
+meta {
+  name: 06 Get Deleted Project
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/projects/{{project_id}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 404", function() {
+    expect(res.getStatus()).to.equal(404);
+  });
+
+  test("detail says project not found", function() {
+    expect(res.getBody().detail).to.match(/not found/i);
+  });
+}
+
+docs {
+  Confirms that after "05 Delete Project", the same id is gone.
+}
+​

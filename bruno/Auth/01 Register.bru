@@ -1,0 +1,41 @@
+meta {
+  name: 01 Register
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/auth/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{email}}",
+    "username": "{{username}}",
+    "password": "{{password}}",
+    "full_name": "Demo User"
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("response echoes the email", function() {
+    expect(res.getBody().email).to.equal(bru.getEnvVar("email"));
+  });
+
+  test("response does NOT leak the password", function() {
+    const body = res.getBody();
+    expect(body.password).to.be.undefined;
+    expect(body.hashed_password).to.be.undefined;
+  });
+}
+
+docs {
+  Registers a new user. Run this **once** per email/username.
+  Re-running will return 409 Conflict — see "04 Register Duplicate".
+}

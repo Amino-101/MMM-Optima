@@ -1,0 +1,66 @@
+meta {
+  name: 27 Preview Rejects Bad Parameters
+  type: http
+  seq: 27
+}
+
+post {
+  url: {{baseUrl}}/datasets/{{dataset_id}}/transform/preview
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "source_channel_id": "{{source_channel_id}}",
+    "transformation": "adstock",
+    "metric_type": "spend",
+    "params": { "alfa": 1.5 }
+  }
+}
+
+tests {
+  test("status is 422", function() {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("the mistyped parameter is named, not silently ignored", function() {
+    // `alfa` used to be dropped in silence and the transform ran with the
+    // default alpha — the worst of both outcomes, because the caller believed
+    // they had set something.
+    expect(JSON.stringify(res.getBody())).to.contain("alfa");
+  });
+
+  test("the error names the parameters the transform does take", function() {
+    expect(JSON.stringify(res.getBody())).to.contain("alpha");
+  });
+}
+
+docs {
+  Parameters are validated against the transform registry, so there is one
+  source of truth for every bound rather than a copy in the schema layer that
+  drifts from the maths.
+
+  Three classes of rejection, all 422 with the field named:
+
+    { "alpha": 1.5 }    -> "'alpha' must be at most 0.95 (got 1.5). ..."
+                           The bound is in the message, so the caller does not
+                           have to go and look it up.
+
+    { "alpha": "abc" }  -> "'alpha' must be a float; got 'abc'."
+                           This used to be an uncaught 500. Worse, alpha=1.5
+                           over 200 periods produced 3.3e37 and wrote `inf`
+                           into Mongo.
+
+    { "alfa": 0.5 }     -> "'adstock' takes ['alpha', 'max_lag']; got
+                           unexpected ['alfa']."
+
+  Note the division of labour: this layer REJECTS, because an API that silently
+  clamps 1.5 to 0.95 answers a question the caller did not ask.
+  `TransformService.resolve_params` clamps instead, as a last line of defence
+  for internal callers that have already been validated.
+}

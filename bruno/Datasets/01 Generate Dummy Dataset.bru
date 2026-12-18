@@ -1,0 +1,70 @@
+meta {
+  name: 01 Generate Dummy Dataset
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/projects/{{project_id}}/dummy
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "Demo MMM Dataset",
+    "description": "104w / 2 geos / 6 channels — synthetic with known ground truth.",
+    "n_periods": 104,
+    "frequency": "weekly",
+    "kpi_name": "revenue",
+    "currency": "USD",
+    "noise": 0.05,
+    "seed": 42
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    const id = res.getBody().id;
+    bru.setEnvVar("dataset_id", id);
+    console.log("Saved dataset_id:", id);
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("returns an id", function() {
+    expect(res.getBody().id).to.be.a("string");
+  });
+
+  test("geos populated", function() {
+    expect(res.getBody().geos.length).to.be.above(0);
+  });
+
+  test("channels count > 0", function() {
+    expect(res.getBody().n_channels).to.be.above(0);
+  });
+
+  test("data points count > 0", function() {
+    expect(res.getBody().n_data_points).to.be.above(0);
+  });
+
+  test("kpi type is revenue", function() {
+    expect(res.getBody().kpi_type).to.equal("revenue");
+  });
+}
+
+docs {
+  Generates a realistic 104-week MMM dataset under `{{project_id}}`.
+  Saves the new dataset id to env as `dataset_id` for downstream requests.
+  Run "Auth → 02 Login" + "Projects → 01 Create Project" first if you
+  haven't already.
+}
+​

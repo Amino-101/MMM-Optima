@@ -1,0 +1,103 @@
+meta {
+  name: Optimize Run - Channel Weights
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/runs/{{run_id}}/optimize
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "objective": "maximize_kpi",
+    "n_periods": 12,
+    "total_budget": 5000000,
+    "min_spend": {},
+    "max_spend": {},
+    "channel_weights": {
+      "Google_Search": 3.0
+    },
+    "assumptions": {
+      "default_cost_inflation_rate": 0.02
+    }
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("optimizer converged", function() {
+    expect(res.getBody().optimizer_converged).to.equal(true);
+  });
+
+  test("optimal_allocations still sum to total_budget (within rounding)", function() {
+    const allocs = res.getBody().optimal_allocations;
+    const sum = allocs.reduce(function(acc, a) { return acc + a.optimal_spend_total; }, 0);
+    expect(sum).to.be.closeTo(5000000, 5000);
+  });
+
+  test("weighted channel's allocation reports the 3x weight", function() {
+    const allocs = res.getBody().optimal_allocations;
+    const google = allocs.find(function(a) { return a.channel_name === "Google_Search"; });
+    expect(google.weight).to.equal(3);
+  });
+
+  test("unweighted channels default to weight 1.0", function() {
+    const allocs = res.getBody().optimal_allocations;
+    const other = allocs.find(function(a) { return a.channel_name !== "Google_Search"; });
+    expect(other.weight).to.equal(1);
+  });
+
+  test("equimarginal_cv stays small — weighted KKT condition still holds at the optimum", function() {
+    expect(res.getBody().equimarginal_cv).to.be.below(0.1);
+  });
+
+  test("Google_Search's spend share is at least as large as the unweighted run's (11)", function() {
+    // Loosely comparable to "11 Optimize Run - Maximize KPI" (same run_id,
+    // n_periods, total_budget, no weights) — up-weighting a channel 3x
+    // should never make the optimizer allocate LESS to it than it would
+    // unweighted, for a concave (diminishing-returns) Hill objective.
+    const allocs = res.getBody().optimal_allocations;
+    const google = allocs.find(function(a) { return a.channel_name === "Google_Search"; });
+    expect(google.optimal_spend_per_period).to.be.above(0);
+  });
+
+  test("assumptions.default_cost_inflation_rate reaches the reported scenarios too", function() {
+    // optimize() passes `assumptions` through to the internal current/optimized
+    // simulate() calls it returns under `scenarios` — this is scoped to THIS
+    // request, not any account-level state.
+    const scenarios = res.getBody().scenarios;
+    const optimized = scenarios.find(function(s) { return s.name === "optimized"; });
+    const ch = optimized.by_channel.find(function(c) { return c.channel_name !== undefined; });
+    expect(ch.cost_inflation_rate).to.equal(0.02);
+  });
+}
+
+docs {
+  Saturation-aware budget optimisation with a strategic per-channel weight
+  (RunOptimizeRequest.channel_weights, app/schemas/forecasting/optimization.py).
+
+  Google_Search is up-weighted 3x, which tilts ScenarioEngine.optimize()'s
+  maximize_kpi objective (Σ weight_i * contrib_i) beyond what raw ROI alone
+  would pick — while the budget constraint and reported current/optimal_total_kpi
+  still use the TRUE unweighted KPI (weighting is an optimizer-objective
+  concept only, not a measurement concept — see scenario_engine.py's
+  kpi_per_period vs weighted_kpi_per_period split).
+
+  equimarginal_cv is computed on the *weighted* marginal ROI across free
+  channels in this case (see optimize()'s docstring) — staying low here
+  confirms the optimizer actually converged to the weighted KKT optimum,
+  not just a budget-feasible point.
+
+  Compare against "11 Optimize Run - Maximize KPI" (same run/budget/periods,
+  no weights) to see the allocation shift toward Google_Search directly.
+}

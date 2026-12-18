@@ -1,0 +1,92 @@
+meta {
+  name: 05 Get Contributions
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/runs/{{run_id}}/contributions
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns an array with at least one row", function() {
+    expect(res.getBody()).to.be.an("array");
+    expect(res.getBody().length).to.be.above(0);
+  });
+
+  test("each row has a date string", function() {
+    expect(res.getBody()[0].date).to.be.a("string");
+  });
+
+  test("each row has kpi_actual and kpi_predicted", function() {
+    const row = res.getBody()[0];
+    expect(row.kpi_actual).to.be.a("number");
+    expect(row.kpi_predicted).to.be.a("number");
+  });
+
+  test("each row has baseline (non-media contribution)", function() {
+    const row = res.getBody()[0];
+    expect(row.baseline).to.be.a("number");
+  });
+
+  test("each row has trend component", function() {
+    const row = res.getBody()[0];
+    expect(row.trend).to.be.a("number");
+  });
+
+  test("each row has channel contributions dict", function() {
+    const row = res.getBody()[0];
+    expect(row.channels).to.be.an("object");
+  });
+
+  test("channel contributions dict has at least one entry", function() {
+    const row = res.getBody()[0];
+    expect(Object.keys(row.channels).length).to.be.above(0);
+  });
+
+  test("residual field is present", function() {
+    expect(res.getBody()[0].residual).to.be.a("number");
+  });
+
+  test("decomposition adds up: baseline + trend + channels ≈ kpi_predicted", function() {
+    const row = res.getBody()[0];
+    const channelSum = Object.values(row.channels).reduce((a, b) => a + b, 0);
+    const reconstructed = row.baseline + row.trend + channelSum;
+    const diff = Math.abs(reconstructed - row.kpi_predicted);
+    // Allow 1% tolerance for rounding
+    expect(diff).to.be.at.most(Math.abs(row.kpi_predicted) * 0.01 + 1);
+  });
+
+  test("kpi_actual and kpi_predicted are both positive (revenue context)", function() {
+    const row = res.getBody()[0];
+    expect(row.kpi_actual).to.be.above(0);
+    expect(row.kpi_predicted).to.be.above(0);
+  });
+}
+
+docs {
+  Returns the full time-series contribution decomposition — one row per period.
+
+  Each row breaks the KPI into additive components:
+    baseline    non-media organic demand (intercept + seasonality + controls)
+    trend       linear time trend extracted separately when available
+                (included in baseline if Meridian does not expose it separately)
+    channels    per-channel media contribution keyed by channel name
+    residual    kpi_actual − kpi_predicted (should be near zero for good models)
+
+  Consistency check: baseline + trend + sum(channels) ≈ kpi_predicted
+
+  Useful for:
+    - Stacked area charts of contribution over time
+    - Waterfall charts for a single period
+    - Checking baseline share (should be < 80% for meaningful media attribution)
+}

@@ -1,0 +1,72 @@
+meta {
+  name: List Scenarios
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/runs/{{run_id}}/scenarios
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+params:query {
+  skip: 0
+  limit: 50
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns array", function() {
+    expect(res.getBody()).to.be.an("array");
+  });
+
+  test("at least 2 scenarios created (conservative + aggressive)", function() {
+    expect(res.getBody().length).to.be.at.least(2);
+  });
+
+  test("each scenario has required summary fields", function() {
+    res.getBody().forEach(function(s) {
+      expect(s).to.have.property("id");
+      expect(s).to.have.property("run_id");
+      expect(s).to.have.property("name");
+      expect(s).to.have.property("n_periods");
+      expect(s).to.have.property("total_predicted_kpi");
+      expect(s).to.have.property("total_spend");
+      expect(s).to.have.property("roi");
+      expect(s).to.have.property("created_at");
+    });
+  });
+
+  test("all scenarios belong to correct run", function() {
+    const runId = bru.getEnvVar("run_id");
+    res.getBody().forEach(function(s) {
+      expect(s.run_id).to.equal(runId);
+    });
+  });
+
+  test("list is newest first", function() {
+    const items = res.getBody();
+    if (items.length > 1) {
+      const first = new Date(items[0].created_at);
+      const second = new Date(items[1].created_at);
+      expect(first.getTime()).to.be.at.least(second.getTime());
+    }
+  });
+}
+
+docs {
+  List all named scenarios for a model run, newest first.
+
+  Returns lightweight ScenarioSummary objects — no by_period data
+  to keep the response fast. Use GET /scenarios/{id} for full results.
+
+  Pagination: skip (default 0) and limit (default 50, max 100).
+}

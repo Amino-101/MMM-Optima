@@ -1,0 +1,100 @@
+meta {
+  name: 25 Transformation Catalog
+  type: http
+  seq: 25
+}
+
+get {
+  url: {{baseUrl}}/transformations
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("all 11 transforms are listed", function() {
+    expect(res.getBody().length).to.be.at.least(11);
+  });
+
+  test("every entry is self-describing", function() {
+    // The UI renders itself from this response, so an entry missing its label,
+    // family or advice would ship a control with no explanation next to it.
+    res.getBody().forEach(t => {
+      expect(t.id, "id").to.be.a("string");
+      expect(t.label, `label of ${t.id}`).to.be.a("string").and.not.empty;
+      expect(t.family, `family of ${t.id}`).to.be.a("string").and.not.empty;
+      expect(t.description, `description of ${t.id}`).to.be.a("string").and.not.empty;
+      expect(t.params, `params of ${t.id}`).to.be.an("array");
+      expect(["control_ready", "duplicates_model", "collinear_with_source"])
+        .to.include(t.model_fit);
+      expect(t.model_fit_reason.length, `reason of ${t.id}`).to.be.above(30);
+    });
+  });
+
+  test("every parameter carries the bounds its control needs", function() {
+    res.getBody().forEach(t => {
+      t.params.forEach(p => {
+        expect(p.name).to.be.a("string");
+        expect(["float", "int", "bool"]).to.include(p.kind);
+        expect(p.label, `label of ${t.id}.${p.name}`).to.be.a("string").and.not.empty;
+      });
+    });
+  });
+
+  test("adstock alpha is capped at 0.95, not 1.0", function() {
+    // alpha = 1.0 is a cumulative running total, not carry-over. The old UI
+    // slider allowed it and labelled it "infinite memory".
+    const adstock = res.getBody().find(t => t.id === "adstock");
+    const alpha = adstock.params.find(p => p.name === "alpha");
+    expect(alpha.minimum).to.equal(0);
+    expect(alpha.maximum).to.equal(0.95);
+  });
+
+  test("a transform that duplicates the model says where to go instead", function() {
+    res.getBody()
+      .filter(t => t.model_fit === "duplicates_model")
+      .forEach(t => {
+        expect(t.use_instead, `use_instead of ${t.id}`).to.be.a("string");
+        expect(t.use_instead).to.match(/^channel_priors/);
+      });
+  });
+}
+
+docs {
+  The transform registry, as data. The frontend picker, its parameter controls
+  and its guidance are all rendered from this response — a transform added to
+  `app/services/data_management/transform_service.py` appears in the UI with
+  working, correctly-bounded controls and no frontend change.
+
+  Fields per entry:
+    id, label, family      — identity and grouping (Carry-over, Saturation,
+                             Timing, Change)
+    description            — shown under the picker
+    params[]               — name, kind (float|int|bool), default, minimum,
+                             maximum, label, help. The UI builds a slider, a
+                             stepper or a checkbox from `kind` + bounds.
+    model_fit              — how this transform relates to what the model
+                             already fits:
+                               control_ready         — no structural objection
+                               duplicates_model      — competes with a curve
+                                                       both runners fit
+                               collinear_with_source — an affine copy; r = 1.0
+                                                       by construction
+    model_fit_reason       — shown verbatim beside the picker
+    use_instead            — for duplicates_model, the model-run field that
+                             should carry the effect instead
+
+  The current 11:
+    Carry-over  adstock                                  duplicates_model
+    Saturation  hill, power, neg_exponential, log        duplicates_model
+    Timing      lag, moving_avg, share                   control_ready
+    Change      diff                                     control_ready
+                zscore, normalize                        collinear_with_source
+}

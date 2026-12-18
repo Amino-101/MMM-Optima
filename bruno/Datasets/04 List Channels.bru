@@ -1,0 +1,68 @@
+meta {
+  name: 04 List Channels
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/datasets/{{dataset_id}}/channels
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("at least one channel returned", function() {
+    expect(res.getBody().length).to.be.above(0);
+  });
+
+  test("each channel has id, name, is_derived, metric_types", function() {
+    res.getBody().forEach(ch => {
+      expect(ch.id).to.be.a("string");
+      expect(ch.name).to.be.a("string");
+      expect(ch.is_derived).to.be.a("boolean");
+      expect(ch.metric_types).to.be.an("array");
+    });
+  });
+
+  test("save first channel_id to env", function() {
+    const channels = res.getBody();
+    if (channels.length > 0) {
+      bru.setVar("channel_id", channels[0].id);
+    }
+  });
+
+  test("save first SOURCE channel_id to env", function() {
+    // Enrichment and preview need a channel that is not itself derived —
+    // deriving from a derivative is refused, and {{channel_id}} above is
+    // simply channels[0], which becomes a derived channel on a re-run.
+    const source = res.getBody().filter(c => !c.is_derived);
+    if (source.length > 0) {
+      bru.setVar("source_channel_id", source[0].id);
+    }
+  });
+
+  test("save first derived channel_id to env", function() {
+    const derived = res.getBody().filter(c => c.is_derived);
+    if (derived.length > 0) {
+      bru.setVar("derived_channel_id", derived[0].id);
+    }
+  });
+}
+
+docs {
+  Returns all channels for the dataset (both source and derived).
+  Schema: { id, name, dataset_id, is_derived, metric_types[], created_at }
+
+  Run this before "18 Create Channel Group" or "19 Delete Channel" to
+  populate {{channel_id}} and {{derived_channel_id}} in your environment,
+  and before "11 Enrich" / "26 Preview" for {{source_channel_id}}.
+}
+​

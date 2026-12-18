@@ -1,0 +1,27 @@
+meta {
+  name: 15 Delete Quick Run
+  type: http
+  seq: 15
+}
+
+delete {
+  url: {{baseUrl}}/runs/{{quick_run_id}}
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 204 No Content", function() {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  Cleans up the quick run created by "14 Create Run Quick Profile".
+
+  Deletes the run and all stored results permanently.
+  Uses quick_run_id saved in the environment by step 14.
+}

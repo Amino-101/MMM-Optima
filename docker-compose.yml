@@ -1,0 +1,33 @@
+version: "3.9"
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: mmm_optima_mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: mmm_optima
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mmm_optima_api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      MONGODB_URL: mongodb://mongodb:27017
+    depends_on:
+      - mongodb
+    volumes:
+      - ./app:/code/app
+
+volumes:
+  mongo_data:

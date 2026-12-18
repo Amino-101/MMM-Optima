@@ -1,0 +1,46 @@
+meta {
+  name: 16 Create Run Missing Dataset
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/projects/{{project_id}}/runs
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "Run without dataset"
+  }
+}
+
+tests {
+  test("status is 422 Unprocessable Entity", function() {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("error references the dataset_id field", function() {
+    const detail = res.getBody().detail;
+    expect(detail).to.be.an("array");
+    const datasetError = detail.find(function(e) {
+      return JSON.stringify(e.loc).includes("dataset_id");
+    });
+    expect(datasetError).to.not.be.undefined;
+  });
+}
+
+docs {
+  Negative test — required "dataset_id" field omitted from model run creation.
+
+  ModelRunCreate requires: name, dataset_id.
+  Sending only a name should return 422 with the
+  validation error pointing to the "dataset_id" field.
+
+  Requires: valid Bearer token and project_id env var.
+}

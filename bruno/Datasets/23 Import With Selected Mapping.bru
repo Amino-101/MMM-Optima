@@ -1,0 +1,66 @@
+meta {
+  name: 23 Import With Selected Mapping
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{baseUrl}}/projects/{{project_id}}/import
+  body: multipart-form
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:multipart-form {
+  name: Import From Selected Mapping
+  file_type: combined
+  frequency: weekly
+  kpi_name: revenue
+  currency: USD
+  description: Mapping chosen column by column, exactly as the picker sends it
+  column_mapping: {"date_col":"date","geo_col":"region","kpi_col":"revenue","media_cols":{"TV":{"spend":"tv_spend"},"Meta":{"spend":"meta_spend"},"Google":{"spend":"google_spend"}},"control_cols":{"price_index":{"col":"priceidx","category":"price"},"holiday":{"col":"isholiday","category":"holiday"}}}
+  file: @file(../samples/combined_wide.csv)
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setEnvVar("selected_dataset_id", res.getBody().id);
+    console.log("Saved selected_dataset_id:", res.getBody().id);
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("only the three columns chosen as channels became channels", function() {
+    expect(res.getBody().n_channels).to.equal(3);
+  });
+
+  test("the geo column was honoured, so the regions stay split", function() {
+    const geos = res.getBody().geos;
+    expect(geos).to.include("US-East");
+    expect(geos).to.include("US-West");
+  });
+}
+
+docs {
+  The mapping here is written out in full, in the exact nested shape the picker
+  produces. Column names are the *normalised* ones request 22 returns —
+  lowercase, outer whitespace trimmed — which is why "TV_Spend" appears as
+  "tv_spend".
+
+  Note what is absent: TV_Impressions and Meta_Impressions are numeric columns
+  the file contains and this mapping simply does not select. Nothing decides
+  that for you in either direction; unselected columns are not imported, and
+  the modal lists them under "Not imported" so the omission is visible.
+
+  The mapping travels as a multipart FORM field. Request 08 still uses the
+  older query parameter, deliberately, as the backwards-compatibility test.
+
+  Run "Auth → 02 Login" + "Projects → 01 Create Project" first.
+}

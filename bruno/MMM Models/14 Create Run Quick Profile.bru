@@ -1,0 +1,69 @@
+meta {
+  name: 14 Create Run Quick Profile
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/projects/{{project_id}}/runs
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "Quick Exploration Run",
+    "dataset_id": "{{dataset_id}}",
+    "auto_fit": true,
+    "config": {
+      "profile": "quick"
+    }
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 202) {
+    bru.setEnvVar("quick_run_id", res.getBody().id);
+    console.log("Saved quick_run_id:", res.getBody().id);
+  }
+}
+
+tests {
+  test("status is 202 Accepted", function() {
+    expect(res.getStatus()).to.equal(202);
+  });
+
+  test("returns a run id", function() {
+    expect(res.getBody().id).to.be.a("string");
+  });
+
+  test("profile is quick", function() {
+    expect(res.getBody().profile).to.equal("quick");
+  });
+
+  test("status is pending or training", function() {
+    expect(["pending", "training"]).to.include(res.getBody().status);
+  });
+
+  test("dataset_id matches", function() {
+    expect(res.getBody().dataset_id).to.equal(bru.getEnvVar("dataset_id"));
+  });
+}
+
+docs {
+  Creates a quick-profile run for rapid exploration.
+  2 chains × 300 samples — completes in ~2 minutes.
+
+  The minimal config body (only "profile") relies on backend defaults for
+  all MCMC parameters and channel priors. This is how the frontend creates
+  runs when the user selects the "Quick" profile card.
+
+  Note: channels with is_active=false in the dataset are automatically
+  excluded from model training.
+
+  Saves quick_run_id to env for use by "15 Delete Quick Run".
+}

@@ -1,0 +1,68 @@
+meta {
+  name: 22 Inspect CSV Columns
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{baseUrl}}/datasets/inspect
+  body: multipart-form
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:multipart-form {
+  file: @file(../samples/combined_wide.csv)
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("every column is reported with a type and real sample values", function() {
+    const cols = res.getBody().columns;
+    expect(cols).to.be.an("array").with.lengthOf(10);
+    cols.forEach(function(c) {
+      expect(["date", "number", "text", "empty"]).to.include(c.dtype);
+      expect(c.sample_values).to.be.an("array");
+    });
+  });
+
+  test("names are normalised but labels keep the original header", function() {
+    const tv = res.getBody().columns.find(function(c) { return c.name === "tv_spend"; });
+    expect(tv.label).to.equal("TV_Spend");
+    expect(tv.dtype).to.equal("number");
+  });
+
+  test("row count comes from the data", function() {
+    expect(res.getBody().row_count).to.equal(10);
+  });
+
+  test("it proposes NO mapping — that is the user's choice", function() {
+    const body = res.getBody();
+    expect(body).to.not.have.property("suggested_mapping");
+    expect(body).to.not.have.property("detected_frequency");
+    body.columns.forEach(function(c) {
+      expect(c).to.not.have.property("suggested_role");
+    });
+  });
+}
+
+docs {
+  Describes a CSV's columns so the import UI can offer them in selection lists
+  instead of asking the user to hand-write a column_mapping JSON blob.
+
+  It reports what is there and stops. No role is suggested for any column:
+  whether `tv_spend` is a media channel and `revenue` is the KPI is a modelling
+  decision, and a column *name* is not evidence enough to make it silently.
+  Every role is selected explicitly in the picker (see request 23).
+
+  Reads nothing and writes nothing — no project id is involved, because
+  inspection creates no dataset.
+
+  Run "Auth → 02 Login" first.
+}

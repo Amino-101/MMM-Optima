@@ -1,0 +1,110 @@
+meta {
+  name: Generate Forecast
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/models/{{run_id}}/forecast
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "forecast_start": "2025-01-01T00:00:00Z",
+    "forecast_end": "2025-03-31T00:00:00Z",
+    "future_media": {
+      "TV_Brand": [150000, 150000, 150000, 150000, 160000, 160000, 160000, 160000, 170000, 170000, 170000, 170000, 170000],
+      "Meta_Performance": [80000, 80000, 85000, 85000, 90000, 90000, 90000, 90000, 95000, 95000, 95000, 95000, 95000],
+      "Google_Search": [50000, 50000, 55000, 55000, 55000, 60000, 60000, 60000, 60000, 65000, 65000, 65000, 65000]
+    },
+    "interval_levels": [0.8, 0.95]
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    const body = res.getBody();
+    bru.setEnvVar("forecast_id", body.id);
+    console.log("Saved forecast_id:", body.id);
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("has forecast id", function() {
+    expect(res.getBody().id).to.be.a("string");
+  });
+
+  test("model_id matches run_id", function() {
+    expect(res.getBody().model_id).to.equal(bru.getEnvVar("run_id"));
+  });
+
+  test("has forecast_data array", function() {
+    const body = res.getBody();
+    expect(body.forecast_data).to.be.an("array");
+    expect(body.forecast_data.length).to.be.above(0);
+  });
+
+  test("each forecast period has total_kpi", function() {
+    const periods = res.getBody().forecast_data;
+    periods.forEach(function(p) {
+      expect(p).to.have.property("period");
+      expect(p).to.have.property("total_kpi");
+      expect(p).to.have.property("baseline");
+      expect(p).to.have.property("channels");
+    });
+  });
+
+  test("has prediction_intervals", function() {
+    const intervals = res.getBody().prediction_intervals;
+    expect(intervals).to.be.an("object");
+    expect(intervals).to.have.property("80");
+    expect(intervals).to.have.property("95");
+  });
+
+  test("prediction intervals have lower and upper bounds", function() {
+    const ci80 = res.getBody().prediction_intervals["80"];
+    expect(ci80.lower).to.be.a("number");
+    expect(ci80.upper).to.be.a("number");
+    expect(ci80.upper).to.be.above(ci80.lower);
+  });
+
+  test("has created_at", function() {
+    expect(res.getBody().created_at).to.be.a("string");
+  });
+}
+
+docs {
+  ⚠️  DEPRECATED — Use POST /runs/{run_id}/scenarios instead.
+
+  This route (POST /models/{run_id}/forecast) is a legacy endpoint kept for
+  backward compatibility. It will be removed in a future version.
+
+  Migration path:
+    Old: POST /api/v1/models/{run_id}/forecast
+    New: POST /api/v1/runs/{run_id}/scenarios  (see "04 Create Scenario - Conservative")
+
+  ---
+
+  Simulate a future spend scenario using the model's Hill-function response curves.
+
+  Provide a per-channel list of spend values (one per period). The engine:
+  1. Averages each channel's list to get spend_per_period
+  2. Applies the fitted Hill saturation curve
+  3. Sums channel contributions + historical baseline per period
+  4. Returns Bayesian credible intervals from stored posterior ROI percentiles
+
+  The forecast is persisted to MongoDB (forecasts collection) and the
+  generated `id` is saved as `forecast_id` env variable.
+
+  Requires: run_id pointing to a TRAINED model run.
+}

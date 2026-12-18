@@ -1,0 +1,1 @@
+"""MMM model routes."""

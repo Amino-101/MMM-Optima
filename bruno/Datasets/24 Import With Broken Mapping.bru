@@ -1,0 +1,50 @@
+meta {
+  name: 24 Import With Broken Mapping
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{baseUrl}}/projects/{{project_id}}/import
+  body: multipart-form
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:multipart-form {
+  name: Should Not Be Created
+  file_type: combined
+  frequency: weekly
+  kpi_name: revenue
+  currency: USD
+  column_mapping: {"date_col":"date","kpi_col":"revenue","media_cols":{"TV":{"spend":"tv_spnd"}},"control_cols":{}}
+  file: @file(../samples/combined_wide.csv)
+}
+
+tests {
+  test("a column that does not exist is refused", function() {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("the error names the offending column", function() {
+    expect(res.getBody().detail).to.include("tv_spnd");
+  });
+
+  test("...and says what was actually available", function() {
+    expect(res.getBody().detail).to.include("tv_spend");
+  });
+}
+
+docs {
+  Regression test for a silent failure: a typo'd media column used to return
+  **201 Created** with a channel that had zero data points, because the parser
+  skips columns it cannot find and only `date_col` was ever required.
+
+  The mapping is now checked against the real header before parsing, so this is
+  a 422 that names the column and lists the ones that exist.
+
+  Run "Auth → 02 Login" + "Projects → 01 Create Project" first.
+}

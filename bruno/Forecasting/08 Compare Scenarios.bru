@@ -1,0 +1,93 @@
+meta {
+  name: Compare Scenarios
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/runs/{{run_id}}/scenarios/compare
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "scenario_ids": ["{{scenario_id}}", "{{scenario_id_2}}"]
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("has ranked_scenarios array", function() {
+    const ranked = res.getBody().ranked_scenarios;
+    expect(ranked).to.be.an("array");
+    expect(ranked.length).to.equal(2);
+  });
+
+  test("ranked by KPI descending", function() {
+    const ranked = res.getBody().ranked_scenarios;
+    if (ranked.length > 1) {
+      expect(ranked[0].total_predicted_kpi).to.be.at.least(ranked[1].total_predicted_kpi);
+    }
+  });
+
+  test("each entry has required comparison fields", function() {
+    res.getBody().ranked_scenarios.forEach(function(e) {
+      expect(e).to.have.property("scenario_id");
+      expect(e).to.have.property("name");
+      expect(e).to.have.property("total_predicted_kpi");
+      expect(e).to.have.property("total_spend");
+      expect(e).to.have.property("roi");
+      expect(e).to.have.property("uplift_vs_best_pct");
+    });
+  });
+
+  test("best scenario has uplift_vs_best_pct = 0", function() {
+    const best = res.getBody().ranked_scenarios[0];
+    expect(best.uplift_vs_best_pct).to.equal(0);
+  });
+
+  test("other scenarios have negative uplift_vs_best_pct", function() {
+    const ranked = res.getBody().ranked_scenarios;
+    for (let i = 1; i < ranked.length; i++) {
+      expect(ranked[i].uplift_vs_best_pct).to.be.at.most(0);
+    }
+  });
+
+  test("has best_kpi_scenario_id", function() {
+    expect(res.getBody().best_kpi_scenario_id).to.be.a("string");
+  });
+
+  test("has best_roi_scenario_id", function() {
+    expect(res.getBody().best_roi_scenario_id).to.be.a("string");
+  });
+
+  test("aggressive scenario has higher KPI than conservative", function() {
+    const ranked = res.getBody().ranked_scenarios;
+    const aggressive = ranked.find(function(s) { return s.name === "Aggressive Growth Q1 2025"; });
+    const conservative = ranked.find(function(s) { return s.name === "Conservative Q1 2025"; });
+    if (aggressive && conservative) {
+      expect(aggressive.total_predicted_kpi).to.be.above(conservative.total_predicted_kpi);
+    }
+  });
+}
+
+docs {
+  Compare 2–10 scenarios side-by-side, ranked by predicted KPI.
+
+  Returns:
+  - ranked_scenarios: sorted list with uplift_vs_best_pct showing how far
+    each scenario is from the best one
+  - best_kpi_scenario_id: ID of the scenario with the highest predicted KPI
+  - best_roi_scenario_id: ID of the scenario with the best ROI
+
+  Use case: "Should I cut budget (Conservative) or invest more in digital
+  (Aggressive)? Show me the KPI and ROI difference."
+}

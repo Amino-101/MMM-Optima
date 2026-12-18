@@ -1,0 +1,81 @@
+meta {
+  name: 09 List Runs
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/projects/{{project_id}}/runs
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns an array", function() {
+    expect(res.getBody()).to.be.an("array");
+  });
+
+  test("at least one run exists", function() {
+    expect(res.getBody().length).to.be.above(0);
+  });
+
+  test("each run has id, name, status, dataset_id", function() {
+    const r = res.getBody()[0];
+    expect(r.id).to.be.a("string");
+    expect(r.name).to.be.a("string");
+    expect(r.status).to.be.a("string");
+    expect(r.dataset_id).to.be.a("string");
+  });
+
+  test("profile field is present (null or valid string)", function() {
+    const valid = ["quick", "default", "big_company", "expert"];
+    for (const r of res.getBody()) {
+      if (r.profile !== null && r.profile !== undefined) {
+        expect(valid).to.include(r.profile);
+      }
+    }
+  });
+
+  test("r_squared in [0,1] for trained runs", function() {
+    for (const r of res.getBody()) {
+      if (r.status === "trained" && r.r_squared !== null && r.r_squared !== undefined) {
+        expect(r.r_squared).to.be.at.least(0);
+        expect(r.r_squared).to.be.at.most(1);
+      }
+    }
+  });
+
+  test("n_channels positive for trained runs", function() {
+    for (const r of res.getBody()) {
+      if (r.status === "trained" && r.n_channels !== null && r.n_channels !== undefined) {
+        expect(r.n_channels).to.be.above(0);
+      }
+    }
+  });
+
+  test("runs are in the correct project", function() {
+    for (const r of res.getBody()) {
+      expect(r.project_id).to.equal(bru.getEnvVar("project_id"));
+    }
+  });
+}
+
+docs {
+  Lists all MMM model runs for a project, newest first.
+
+  Supports pagination: ?skip=0&limit=50 (max 200 per page).
+  Heavy result fields (response_curves, channel_roi) are stripped for performance.
+
+  Each summary includes:
+  - id, name, status, dataset_id, project_id
+  - profile: "quick" | "default" | "big_company" | "expert"
+  - r_squared, n_channels (when trained)
+  - created_at, trained_at
+}

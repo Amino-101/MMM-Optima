@@ -1,0 +1,33 @@
+meta {
+  name: 05 Unknown Provider 404
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/integrations/not_a_real_provider/connect
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 404 for an unregistered provider", function() {
+    expect(res.getStatus()).to.equal(404);
+  });
+
+  test("error names the provider", function() {
+    expect(res.getBody().detail.toLowerCase()).to.include("not_a_real_provider");
+  });
+}
+
+docs {
+  Every route dispatches through the provider registry
+  (app/services/integrations/registry.py) -- an unregistered provider id
+  404s generically, the same way for /connect, /callback, /credentials,
+  and DELETE, with no per-route special-casing. This is the behavior that
+  proves the refactor is actually generic and not just Google renamed.
+}

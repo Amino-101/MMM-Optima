@@ -1,0 +1,74 @@
+meta {
+  name: 07 Import CSV Media (long format)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/projects/{{project_id}}/import
+  body: multipart-form
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:multipart-form {
+  name: CSV Media Import Test
+  file_type: media
+  frequency: weekly
+  kpi_name: revenue
+  currency: USD
+  description: Imported from media_long.csv — 3 channels, 2 geos, 3 weeks
+  file: @file(../samples/media_long.csv)
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    const id = res.getBody().id;
+    bru.setEnvVar("csv_dataset_id", id);
+    console.log("Saved csv_dataset_id:", id);
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("returns an id", function() {
+    expect(res.getBody().id).to.be.a("string");
+  });
+
+  test("3 channels detected", function() {
+    expect(res.getBody().n_channels).to.equal(3);
+  });
+
+  test("geos populated from CSV", function() {
+    expect(res.getBody().geos).to.include("US-East");
+    expect(res.getBody().geos).to.include("US-West");
+  });
+
+  test("raw_source records csv_upload", function() {
+    expect(res.getBody().raw_source.kind).to.equal("csv_upload");
+    expect(res.getBody().raw_source.file_type).to.equal("media");
+  });
+
+  test("frequency is weekly", function() {
+    expect(res.getBody().frequency).to.equal("weekly");
+  });
+}
+
+docs {
+  Imports a long-format media CSV.
+
+  Required CSV columns: date, geo, channel, metric_type, value
+  The 'geo' column is optional (defaults to "national" if omitted).
+
+  The sample file at bruno/samples/media_long.csv contains 3 channels
+  (TV_Brand, Meta_Performance, Google_Search), 2 geos, 3 weeks of spend + impressions.
+
+  Run "Auth → 02 Login" + "Projects → 01 Create Project" first.
+}
+​

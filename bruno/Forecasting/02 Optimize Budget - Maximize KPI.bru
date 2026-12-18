@@ -1,0 +1,110 @@
+meta {
+  name: Optimize Budget - Maximize KPI
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/models/{{run_id}}/optimize
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "optimization_type": "maximize_kpi",
+    "horizon_start": "2025-01-01T00:00:00Z",
+    "horizon_end": "2025-12-31T00:00:00Z",
+    "constraints": {
+      "total_budget": 5000000,
+      "min_spend": {},
+      "max_spend": {}
+    }
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setEnvVar("optimization_id", res.getBody().id);
+    console.log("Saved optimization_id:", res.getBody().id);
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("has id", function() {
+    expect(res.getBody().id).to.be.a("string");
+  });
+
+  test("optimization_type matches", function() {
+    expect(res.getBody().optimization_type).to.equal("maximize_kpi");
+  });
+
+  test("has allocation dict", function() {
+    const alloc = res.getBody().allocation;
+    expect(alloc).to.be.an("object");
+    expect(Object.keys(alloc).length).to.be.above(0);
+  });
+
+  test("allocation total equals total_budget", function() {
+    const alloc = res.getBody().allocation;
+    const total = Object.values(alloc).reduce(function(a, b) { return a + b; }, 0);
+    expect(total).to.be.closeTo(5000000, 5000);
+  });
+
+  test("has expected_kpi", function() {
+    expect(res.getBody().expected_kpi).to.be.a("number");
+    expect(res.getBody().expected_kpi).to.be.above(0);
+  });
+
+  test("has scenario comparison (current vs optimized)", function() {
+    const scenarios = res.getBody().scenarios;
+    expect(scenarios).to.be.an("array");
+    expect(scenarios.length).to.equal(2);
+    const names = scenarios.map(function(s) { return s.name; });
+    expect(names).to.include("current");
+    expect(names).to.include("optimized");
+  });
+
+  test("optimized KPI > current KPI", function() {
+    const scenarios = res.getBody().scenarios;
+    const current = scenarios.find(function(s) { return s.name === "current"; });
+    const optimized = scenarios.find(function(s) { return s.name === "optimized"; });
+    expect(optimized.total_predicted_kpi).to.be.at.least(current.total_predicted_kpi);
+  });
+}
+
+docs {
+  ⚠️  DEPRECATED — Use POST /runs/{run_id}/optimize instead.
+
+  This route (POST /models/{run_id}/optimize) is a legacy endpoint kept for
+  backward compatibility. It will be removed in a future version.
+
+  Migration path:
+    Old: POST /api/v1/models/{run_id}/optimize
+    New: POST /api/v1/runs/{run_id}/optimize  (see "11 Optimize Run - Maximize KPI")
+
+  ---
+
+  Saturation-aware budget optimisation — maximize KPI for a fixed total budget.
+
+  The engine:
+  1. Fits a Hill function (K, alpha, ec50) to each channel's stored response curves
+  2. Runs SLSQP constrained optimisation: maximise sum(Hill_c(x_c)) s.t. sum(x_c) = budget/n_periods
+  3. Compares optimal vs current allocation in two scenario objects
+
+  Unlike a naive linear ROI proxy, this correctly handles diminishing returns
+  and will shift budget away from over-saturated channels.
+
+  Returns:
+  - allocation: {channel_name: optimal_total_spend}
+  - expected_kpi: total KPI over the horizon at optimal allocation
+  - scenarios: [{name: "current", ...}, {name: "optimized", ...}]
+}

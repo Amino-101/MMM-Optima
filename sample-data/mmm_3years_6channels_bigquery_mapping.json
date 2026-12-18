@@ -1,0 +1,34 @@
+{
+  "date_col": "week_start_date",
+  "kpi_col": "revenue",
+  "media_cols": {
+    "TV_Brand": {
+      "spend": "tv_brand_spend"
+    },
+    "TV_DR": {
+      "spend": "tv_dr_spend"
+    },
+    "Meta_Awareness": {
+      "spend": "meta_awareness_spend"
+    },
+    "Meta_Performance": {
+      "spend": "meta_performance_spend"
+    },
+    "Google_Search": {
+      "spend": "google_search_spend"
+    },
+    "Programmatic_Display": {
+      "spend": "programmatic_display_spend"
+    }
+  },
+  "control_cols": {
+    "price_index": {
+      "col": "avg_price_index",
+      "category": "price"
+    },
+    "holiday": {
+      "col": "holiday_flag",
+      "category": "holiday"
+    }
+  }
+}

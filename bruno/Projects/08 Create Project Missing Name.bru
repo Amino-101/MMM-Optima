@@ -1,0 +1,46 @@
+meta {
+  name: 08 Create Project Missing Name
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/projects
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "description": "A project without a name"
+  }
+}
+
+tests {
+  test("status is 422 Unprocessable Entity", function() {
+    expect(res.getStatus()).to.equal(422);
+  });
+
+  test("error references the name field", function() {
+    const detail = res.getBody().detail;
+    expect(detail).to.be.an("array");
+    const nameError = detail.find(function(e) {
+      return JSON.stringify(e.loc).includes("name");
+    });
+    expect(nameError).to.not.be.undefined;
+  });
+}
+
+docs {
+  Negative test — required "name" field omitted from project creation.
+
+  ProjectCreate requires: name (string).
+  Sending only a description should return 422 with the
+  validation error pointing to the "name" field.
+
+  Requires: valid Bearer token (run Login first).
+}

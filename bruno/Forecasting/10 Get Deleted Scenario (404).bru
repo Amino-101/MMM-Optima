@@ -1,0 +1,33 @@
+meta {
+  name: Get Deleted Scenario (404)
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/scenarios/{{scenario_id_2}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test("status is 404", function() {
+    expect(res.getStatus()).to.equal(404);
+  });
+
+  test("error detail mentions not found", function() {
+    const detail = res.getBody().detail || "";
+    expect(detail.toLowerCase()).to.match(/not found/);
+  });
+}
+
+docs {
+  Verify that deleting a scenario actually removes it.
+
+  After "09 Delete Scenario" deletes scenario_id_2, this request
+  should return 404 Not Found.
+}

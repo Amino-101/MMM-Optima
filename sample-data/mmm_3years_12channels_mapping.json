@@ -1,0 +1,23 @@
+{
+  "date_col": "week",
+  "kpi_col": "revenue",
+  "media_cols": {
+    "TV Brand":        { "spend": "tv_brand_spend" },
+    "TV Performance":  { "spend": "tv_performance_spend" },
+    "Google Search":   { "spend": "google_search_spend" },
+    "Meta":            { "spend": "meta_spend" },
+    "TikTok":          { "spend": "tiktok_spend" },
+    "YouTube":         { "spend": "youtube_spend" },
+    "Display":         { "spend": "display_spend" },
+    "OOH":             { "spend": "ooh_spend" },
+    "Radio":           { "spend": "radio_spend" },
+    "Email":           { "spend": "email_spend" },
+    "Affiliate":       { "spend": "affiliate_spend" },
+    "Influencer":      { "spend": "influencer_spend" }
+  },
+  "control_cols": {
+    "Promotions":  { "col": "promotions",   "category": "promo" },
+    "Holiday":     { "col": "holiday_flag", "category": "holiday" },
+    "Price Index": { "col": "price_index",  "category": "price" }
+  }
+}

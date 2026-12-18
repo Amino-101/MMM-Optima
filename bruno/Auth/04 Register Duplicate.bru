@@ -1,0 +1,34 @@
+meta {
+  name: 04 Register Duplicate
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/auth/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{email}}",
+    "username": "{{username}}",
+    "password": "{{password}}"
+  }
+}
+
+tests {
+  test("status is 409 Conflict", function() {
+    expect(res.getStatus()).to.equal(409);
+  });
+
+  test("returns a useful detail message", function() {
+    expect(res.getBody().detail).to.match(/already exists/i);
+  });
+}
+
+docs {
+  Verifies the unique-index enforcement on email + username.
+  Run "01 Register" first; this should then 409.
+}
